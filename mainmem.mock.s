@@ -10,27 +10,28 @@
 *
 
 * Mockingboard control registers
-* ASSUMES SLOT 4
-MOCK_6522_ORB1     EQU   $C400    ; 6522 #1 port b data
-MOCK_6522_ORA1     EQU   $C401    ; 6522 #1 port a data
-MOCK_6522_DDRB1    EQU   $C402    ; 6522 #1 data direction port B
-MOCK_6522_DDRA1    EQU   $C403    ; 6522 #1 data direction port A
-MOCK_6522_T1CL     EQU   $C404    ; 6522 #1 t1 low order latches
-MOCK_6522_T1CH     EQU   $C405    ; 6522 #1 t1 high order counter
-MOCK_6522_T1LL     EQU   $C406    ; 6522 #1 t1 low order latches
-MOCK_6522_T1LH     EQU   $C407    ; 6522 #1 t1 high order latches
-MOCK_6522_T2CL     EQU   $C408    ; 6522 #1 t2 low order latches
-MOCK_6522_T2CH     EQU   $C409    ; 6522 #1 t2 high order counters
-MOCK_6522_SR       EQU   $C40A    ; 6522 #1 shift register
-MOCK_6522_ACR      EQU   $C40B    ; 6522 #1 auxilliary control register
-MOCK_6522_PCR      EQU   $C40C    ; 6522 #1 peripheral control register
-MOCK_6522_IFR      EQU   $C40D    ; 6522 #1 interrupt flag register
-MOCK_6522_IER      EQU   $C40E    ; 6522 #1 interrupt enable register
-MOCK_6522_ORANH    EQU   $C40F    ; 6522 #1 port a data no handshake
-MOCK_6522_ORB2     EQU   $C480    ; 6522 #2 port b data
-MOCK_6522_ORA2     EQU   $C481    ; 6522 #2 port a data
-MOCK_6522_DDRB2    EQU   $C482    ; 6522 #2 data direction port B
-MOCK_6522_DDRA2    EQU   $C483    ; 6522 #2 data direction port A
+* MOCKSLOT in zero page contains address $Cx00 (x=slot)
+
+MOCK_6522_ORB1     EQU   $00    ; 6522 #1 port b data
+MOCK_6522_ORA1     EQU   $01    ; 6522 #1 port a data
+MOCK_6522_DDRB1    EQU   $02    ; 6522 #1 data direction port B
+MOCK_6522_DDRA1    EQU   $03    ; 6522 #1 data direction port A
+MOCK_6522_T1CL     EQU   $04    ; 6522 #1 t1 low order latches
+MOCK_6522_T1CH     EQU   $05    ; 6522 #1 t1 high order counter
+MOCK_6522_T1LL     EQU   $06    ; 6522 #1 t1 low order latches
+MOCK_6522_T1LH     EQU   $07    ; 6522 #1 t1 high order latches
+MOCK_6522_T2CL     EQU   $08    ; 6522 #1 t2 low order latches
+MOCK_6522_T2CH     EQU   $09    ; 6522 #1 t2 high order counters
+MOCK_6522_SR       EQU   $0A    ; 6522 #1 shift register
+MOCK_6522_ACR      EQU   $0B    ; 6522 #1 auxilliary control register
+MOCK_6522_PCR      EQU   $0C    ; 6522 #1 peripheral control register
+MOCK_6522_IFR      EQU   $0D    ; 6522 #1 interrupt flag register
+MOCK_6522_IER      EQU   $0E    ; 6522 #1 interrupt enable register
+MOCK_6522_ORANH    EQU   $0F    ; 6522 #1 port a data no handshake
+MOCK_6522_ORB2     EQU   $80    ; 6522 #2 port b data
+MOCK_6522_ORA2     EQU   $81    ; 6522 #2 port a data
+MOCK_6522_DDRB2    EQU   $82    ; 6522 #2 data direction port B
+MOCK_6522_DDRA2    EQU   $83    ; 6522 #2 data direction port A
 
 ; AY-3-8910 commands on port B
 MOCK_AY_RESET      EQU   $0
@@ -41,21 +42,32 @@ MOCK_AY_LATCH_ADDR EQU   $7
 
 
 * Initialize Mockingboard
-MOCKINIT    LDA   #$FF                      ; All VIA pins output
-            STA   MOCK_6522_DDRB1
-            STA   MOCK_6522_DDRA1
-            STA   MOCK_6522_DDRB2
-            STA   MOCK_6522_DDRA2
+MOCKINIT    STZ   MOCKSLOT                  ; MOCKSLOT=$C400 for slot 4
+            LDA   #$C4
+            STA   MOCKSLOT+1
+            LDA   #$FF                      ; All VIA pins output
+            LDY   #MOCK_6522_DDRB1
+            STA   (MOCKSLOT),Y
+            LDY   #MOCK_6522_DDRA1
+            STA   (MOCKSLOT),Y
+            LDY   #MOCK_6522_DDRB2
+            STA   (MOCKSLOT),Y
+            LDY   #MOCK_6522_DDRA2
+            STA   (MOCKSLOT),Y
 
             LDA   #MOCK_AY_RESET            ; Reset left AY-3
-            STA   MOCK_6522_ORB1
+            LDY   #MOCK_6522_ORB1
+            STA   (MOCKSLOT),Y
             LDA   #MOCK_AY_INACTIVE
-            STA   MOCK_6522_ORB1
+            LDY   #MOCK_6522_ORB1
+            STA   (MOCKSLOT),Y
 
             LDA   #MOCK_AY_RESET            ; Reset right AY-3
-            STA   MOCK_6522_ORB2
+            LDY   #MOCK_6522_ORB2
+            STA   (MOCKSLOT),Y
             LDA   #MOCK_AY_INACTIVE
-            STA   MOCK_6522_ORB2
+            LDY   #MOCK_6522_ORB2
+            STA   (MOCKSLOT),Y
 
             LDA   #<MOCKISR                 ; Set up ISR with ALLOC_INTERRUPT
             STA   ALLOCPL+2
@@ -68,16 +80,22 @@ MOCKINIT    LDA   #$FF                      ; All VIA pins output
             PHP
             SEI
             LDA   #$40                      ; Configure VIA interrupt
-            STA   MOCK_6522_ACR
+            LDY   #MOCK_6522_ACR
+            STA   (MOCKSLOT),Y
             LDA   #$7F                      ; Clear all bits
-            STA   MOCK_6522_IER
+            LDY   #MOCK_6522_IER
+            STA   (MOCKSLOT),Y
             LDA   #$C0                      ; Set bit 6
-            STA   MOCK_6522_IFR
-            STA   MOCK_6522_IER
+            LDY   #MOCK_6522_IFR
+            STA   (MOCKSLOT),Y
+            LDY   #MOCK_6522_IER
+            STA   (MOCKSLOT),Y
             LDA   #$F4                      ; $27F4 => 100Hz
-            STA   MOCK_6522_T1CL
+            LDY   #MOCK_6522_T1CL
+            STA   (MOCKSLOT),Y
             LDA   #$27
-            STA   MOCK_6522_T1CH
+            LDY   #MOCK_6522_T1CH
+            STA   (MOCKSLOT),Y
             PLP
 
 * Silence all channels
@@ -98,7 +116,8 @@ MOCKSILENT  LDX  #13                        ; Clear all 14 AY-3 regs
 * Stop Mockingboard interrupt
 MOCKSTOP    JSR   MOCKSILENT
             LDA   #$7F                      ; Clear all bits
-            STA   MOCK_6522_IER
+            LDY   #MOCK_6522_IER
+            STA   (MOCKSLOT),Y
             LDA   ALLOCPL+1                 ; Interrupt number
             STA   DEALLOCPL+1
             JSR   MLI                       ; Deallocate ISR
@@ -194,10 +213,12 @@ MOCKAMP     PHX
 
 * Mockingboard interrupt service routine - just calls generic audio ISR
 MOCKISR     CLD
-            LDA   MOCK_6522_IFR            ; Interrupt flag register
+            LDY   #MOCK_6522_IFR           ; Interrupt flag register
+            LDA   (MOCKSLOT),Y
             AND   #$40                     ; Bit 6
             BEQ   :NOTMB                   ; Wasn't Mockingboard IRQ
-            BIT   MOCK_6522_T1CL           ; Clear interrupt
+            LDY   #MOCK_6522_T1CL
+            LDA   (MOCKSLOT),Y             ; Clear interrupt
             JSR   AUDIOISR
             CLC                            ; CC indicates we serviced irq
             RTS
@@ -213,19 +234,32 @@ MOCKISR     CLD
 * On entry: A - value, X - register
 * On exit: All regs preserved.
 MOCKWRT1    PHY
-            STX   MOCK_6522_ORA1            ; Latch the address
-            LDY   #MOCK_AY_LATCH_ADDR
-            STY   MOCK_6522_ORB1
+            PHX
+            PHA
+            TXA                             ; AY register number
+            LDY   #MOCK_6522_ORA1           ; Latch the address
+            STA   (MOCKSLOT),Y
+            LDA   #MOCK_AY_LATCH_ADDR
+            LDY   #MOCK_6522_ORB1
+            STA   (MOCKSLOT),Y
 
-            LDY   #MOCK_AY_INACTIVE         ; Go inactive
-            STY   MOCK_6522_ORB1
+            LDA   #MOCK_AY_INACTIVE         ; Go inactive
+            LDY   #MOCK_6522_ORB1
+            STA   (MOCKSLOT),Y
 
-            STA   MOCK_6522_ORA1            ; Write data
-            LDY   #MOCK_AY_WRITE
-            STY   MOCK_6522_ORB1
+            PLA                              ; Get value back
+            PHA
+            LDY   #MOCK_6522_ORA1            ; Write data
+            STA   (MOCKSLOT),Y
+            LDA   #MOCK_AY_WRITE
+            LDY   #MOCK_6522_ORB1
+            STA   (MOCKSLOT),Y
 
-            LDY   #MOCK_AY_INACTIVE         ; Go inactive
-            STY   MOCK_6522_ORB1
+            LDA   #MOCK_AY_INACTIVE         ; Go inactive
+            LDY   #MOCK_6522_ORB1
+            STA   (MOCKSLOT),Y
+            PLA
+            PLX
             PLY
             RTS
 
@@ -234,19 +268,32 @@ MOCKWRT1    PHY
 * On entry: A - value, X - register
 * On exit: All regs preserved.
 MOCKWRT2    PHY
-            STX   MOCK_6522_ORA2            ; Latch the address
-            LDY   #MOCK_AY_LATCH_ADDR
-            STY   MOCK_6522_ORB2
+            PHX
+            PHA
+            TXA                             ; AY register number
+            LDY   #MOCK_6522_ORA2           ; Latch the address
+            STA   (MOCKSLOT),Y
+            LDA   #MOCK_AY_LATCH_ADDR
+            LDY   #MOCK_6522_ORB2
+            STA   (MOCKSLOT),Y
 
-            LDY   #MOCK_AY_INACTIVE         ; Go inactive
-            STY   MOCK_6522_ORB2
+            LDA   #MOCK_AY_INACTIVE         ; Go inactive
+            LDY   #MOCK_6522_ORB2
+            STA   (MOCKSLOT),Y
 
-            STA   MOCK_6522_ORA2            ; Write data
-            LDY   #MOCK_AY_WRITE
-            STY   MOCK_6522_ORB2
+            PLA                              ; Get value back
+            PHA
+            LDY   #MOCK_6522_ORA2            ; Write data
+            STA   (MOCKSLOT),Y
+            LDA   #MOCK_AY_WRITE
+            LDY   #MOCK_6522_ORB2
+            STA   (MOCKSLOT),Y
 
-            LDY   #MOCK_AY_INACTIVE         ; Go inactive
-            STY   MOCK_6522_ORB2
+            LDA   #MOCK_AY_INACTIVE         ; Go inactive
+            LDY   #MOCK_6522_ORB2
+            STA   (MOCKSLOT),Y
+            PLA
+            PLX
             PLY
             RTS
 

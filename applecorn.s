@@ -39,6 +39,9 @@ ISRH        EQU   $03         ; Used for ISR only
 SHRZP       EQU   $56         ; 25 bytes, persistent, SHR code only
 TMPZP       EQU   $56+25      ; Temp scratch space for routines
 
+* Pointer to Mockingboard slot address
+MOCKSLOT    EQU   SHRZP       ; We can share this with the SHR space
+
 * Used by XFER
 STRTL       EQU   $3ED
 STRTH       EQU   $3EE
