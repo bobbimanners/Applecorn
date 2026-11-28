@@ -39,15 +39,20 @@ RESET        TSX
 
 * Reset hardware
 RESETHW      SEC
-             STZ   AUDIOCARD
+             LDA   #$FF              ; Audio disabled until initialized
+             STA   AUDIOCARD
              BIT   $C061             ; See if Open Apple down
              BMI   RTSINSTR          ; If so skip init
              JSR   IDROUTINE         ; See if this is a GS
              BCS   :NOTGS
              JSR   ENSQINIT          ; Initialize Ensoniq
-             INC   AUDIOCARD
+             LDA   #1
+             STA   AUDIOCARD
              RTS
-:NOTGS
-             JSR   MOCKINIT          ; Initialize Mockingboard (sl4)
-RTSINSTR     RTS                     ; AUDIOCARD=0
+:NOTGS       LDA   MOCKSLOT+1        ; Menu set $Cx00
+             CMP   #$C0              ; Slot 0 means no Mockingboard
+             BEQ   RTSINSTR          ; Never access $C000 as VIA registers
+             STZ   AUDIOCARD
+             JSR   MOCKINIT          ; Initialize selected Mockingboard
+RTSINSTR     RTS
 

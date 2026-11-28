@@ -11,26 +11,98 @@ ROMTOTL      EQU   $0382              ; Prevent name clash
 ROMTHIS      EQU   $0383
 ROMADDRS     EQU   $0384              ; List of ROM filename addresses
 
-ROMMENU      JSR   HOME               ; Clear screen
-             LDX   #0
-:LP0         LDA   TITLE1,X           ; Print title
-             BEQ   :LP1
-             JSR   COUT1
-             INX
-             BNE   :LP0
-:LP1
-
-:KEYIN       LDA   KEYBOARD           ; Kdb data / strobe
-             BPL   :KEYIN             ; Wait for keystroke
-             STA   KBDSTRB              ; Clear strobe
-             AND   #$7F
+ROMMENU      STZ   USERSEL             ; BBC BASIC by default
+             LDA   #$80                ; GS: no slot selector
+             STA   MENUSLOT
              SEC
-             SBC   #'1'               ; '1'->0, '2'->1 etc.
-             CMP   #9
-             BCC   :KEYOK
-             JSR   BELL               ; Invalid - beep
-             BRA   :KEYIN             ; Go again
-:KEYOK       STA   USERSEL            ; Record selection
+             JSR   IDROUTINE
+             BCC   :SCREEN
+             LDA   #$FF                ; //c: no slot selector
+             STA   MENUSLOT
+             LDA   MACHID
+             AND   #$08
+             BNE   :SCREEN
+             LDA   #4                  ; //e: default to slot 4
+             STA   MENUSLOT
+:SCREEN      LDA   #$FF
+             STA   $32                 ; Monitor INVFLG: normal
+             JSR   HOME
+             LDA   #$3F                ; Inverse title banner
+             STA   $32
+             LDX   #MENUTITLE-MENUTEXT
+             JSR   MENUPRINT
+             LDA   #$FF
+             STA   $32
+             LDX   #MENUHEAD-MENUTEXT
+             JSR   MENUPRINT
+             LDX   #0
+:DRAW        PHX
+             JSR   MENUROW
+             PLX
+             INX
+             CPX   #9
+             BCC   :DRAW
+             LDA   MENUSLOT
+             BMI   :FOOT
+             JSR   MENUDRAWSLOT
+             LDX   #MENUHELP2-MENUTEXT
+             JSR   MENUPRINT
+:FOOT        LDA   #18
+             JSR   MENUGOTO
+             LDX   #MENUHELP-MENUTEXT
+             JSR   MENUPRINT
+
+:KEYIN       LDA   KEYBOARD
+             BPL   :KEYIN
+             STA   KBDSTRB
+             AND   #$7F
+             CMP   #$0D                ; Return: start
+             BEQ   :ACCEPT
+             CMP   #$0B                ; Up arrow
+             BEQ   :UP
+             CMP   #$0A                ; Down arrow
+             BEQ   :DOWN
+             CMP   #$08                ; Left arrow
+             BEQ   :LEFT
+             CMP   #$15                ; Right arrow
+             BEQ   :RIGHT
+             JSR   BELL
+             BRA   :KEYIN
+:UP          LDX   USERSEL             ; X = previously selected row
+             BEQ   :KEYIN
+             DEC   USERSEL
+             BRA   :REDRAW
+:DOWN        LDX   USERSEL
+             CPX   #8
+             BEQ   :KEYIN
+             INC   USERSEL
+:REDRAW      JSR   MENUROW             ; Unhighlight previous row
+             LDX   USERSEL
+             JSR   MENUROW             ; Highlight new row
+             BRA   :KEYIN
+:LEFT        LDA   MENUSLOT
+             BMI   :KEYIN              ; No selector on GS or //c
+             DEC   A
+             BRA   :SLOT
+:RIGHT       LDA   MENUSLOT
+             BMI   :KEYIN
+             INC   A
+:SLOT        AND   #7                  ; Wrap in range 0..7
+             STA   MENUSLOT
+             JSR   MENUDRAWSLOT
+             BRA   :KEYIN
+:ACCEPT      LDA   MENUSLOT
+             CMP   #$80                ; GS shares MOCKSLOT with SHRZP
+             BEQ   :READY              ; Leave its ZP alone
+             AND   #7
+             LDX   MENUSLOT
+             BPL   :BASE
+             LDA   #0                  ; //c: disabled
+:BASE        ORA   #$C0
+             STZ   MOCKSLOT
+             STA   MOCKSLOT+1          ; $C000 = off, $Cx00 otherwise
+:READY       LDA   #20
+             JSR   MENUGOTO            ; Leave room for loading dots
 
 * Make list of ROMs
              LDX   #63
@@ -90,31 +162,107 @@ SELECTROM    >>>   ENTMAIN
 :SELECTDONE  >>>   XF2AUX,ROMSELDONE
 
 
-TITLE1       ASC   "** APPLECORN **"
-             DB    $8D,$8D
-TITLE2       ASC   "Choose a BBC Micro ROM:"
-             DB    $8D,$8D
+* Menu rendering.  Every line ends with CR, so both the monitor
+* and 80-column firmware are at column zero before MENUGOTO.
+* No screen buffer, and only the two affected rows are redrawn.
+MENUGOTO     STA   $25                 ; Monitor CV (vertical cursor)
+             JMP   $FC22               ; VTAB: update screen row address
 
-MSG1         ASC   " 1. BBC BASIC"
+* X = zero-based ROM choice
+MENUROW      PHX
+             TXA
+             CLC
+             ADC   #5                  ; ROM rows 5..13
+             JSR   MENUGOTO
+             PLX
+             LDA   #$FF
+             CPX   USERSEL
+             BNE   :MODE
+             LDA   #$3F                ; Selected row: inverse
+:MODE        STA   $32
+             LDA   MENUOFFS,X
+             TAX
+             JSR   MENUPRINT
+:PAD         LDA   #$A0                ; Fill to full bar width
+             JSR   COUT1
+             DEY
+             BNE   :PAD
+             LDA   #$FF
+             STA   $32                 ; CR always in normal mode
+             JMP   CROUT
+
+MENUDRAWSLOT LDA   #15
+             JSR   MENUGOTO
+             LDX   #MENUSOUND-MENUTEXT
+             JSR   MENUPRINT
+             LDA   MENUSLOT
+             ORA   #$B0                ; Slot digit (high ASCII)
+             PHA
+             LDA   #$3F
+             STA   $32
+             PLA
+             JSR   COUT1
+             LDA   #$FF
+             STA   $32
+             LDX   #MENUSUFFIX-MENUTEXT
+             JSR   MENUPRINT
+             JMP   CROUT
+
+* X = byte offset into MENUTEXT; Y returns unused bar columns.
+MENUPRINT    LDY   #34
+:LP          LDA   MENUTEXT,X
+             BEQ   :DONE
+             JSR   COUT1
+             INX
+             DEY
+             BRA   :LP
+:DONE        RTS
+
+MENUOFFS     DB    MENUROM0-MENUTEXT
+             DB    MENUROM1-MENUTEXT
+             DB    MENUROM2-MENUTEXT
+             DB    MENUROM3-MENUTEXT
+             DB    MENUROM4-MENUTEXT
+             DB    MENUROM5-MENUTEXT
+             DB    MENUROM6-MENUTEXT
+             DB    MENUROM7-MENUTEXT
+             DB    MENUROM8-MENUTEXT
+
+MENUTEXT
+MENUTITLE    ASC   "  A P P L E C O R N               "
+             DB    $8D,$00
+MENUHEAD     ASC   "  BBC MICRO"
              DB    $8D,$8D
-MSG2         ASC   " 2. Acornsoft COMAL"
-             DB    $8D,$8D
-MSG3         ASC   " 3. Acornsoft Lisp"
-             DB    $8D,$8D
-MSG4         ASC   " 4. Acornsoft Forth"
-             DB    $8D,$8D
-MSG5         ASC   " 5. Acornsoft MicroProlog"
-             DB    $8D,$8D
-MSG6         ASC   " 6. Acornsoft BCPL"
-             DB    $8D,$8D
-MSG7         ASC   " 7. Acornsoft ISO Pascal (2 ROMs)"
-             DB    $8D,$8D
-MSG8         ASC   " 8. 1 through 7 (8 ROMs)"
-             DB    $8D,$8D
-MSG9         ASC   " 9. Acornsoft View"
-             DB    $8D
+             ASC   "  SELECT ROM"
+             DB    $8D,$00
+MENUROM0     ASC   "  BBC BASIC"
              DB    $00
+MENUROM1     ASC   "  COMAL"
+             DB    $00
+MENUROM2     ASC   "  LISP"
+             DB    $00
+MENUROM3     ASC   "  FORTH"
+             DB    $00
+MENUROM4     ASC   "  MICROPROLOG"
+             DB    $00
+MENUROM5     ASC   "  BCPL"
+             DB    $00
+MENUROM6     ASC   "  ISO PASCAL (2 ROMS)"
+             DB    $00
+MENUROM7     ASC   "  ALL ABOVE (8 ROMS)"
+             DB    $00
+MENUROM8     ASC   "  VIEW"
+             DB    $00
+MENUSOUND    ASC   "  MOCKINGBOARD SLOT: < "
+             DB    $00
+MENUSUFFIX   ASC   " >  (0=OFF)"
+             DB    $00
+MENUHELP2    ASC   "  LEFT/RIGHT: SLOT"
+             DB    $8D,$00
+MENUHELP     ASC   "  UP/DOWN: ROM  RETURN: GO"
+             DB    $8D,$00
 
+MENUSLOT     DB    $04                ; 0..7, $80=GS, $FF=//c
 
 ROMLIST      DW    ROM1
              DW    ROM2

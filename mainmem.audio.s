@@ -515,9 +515,11 @@ CHECK4BYTES PHX
 
 * Stop the sound device (no more interrupts)
 AUDIOSTOP   LDA  AUDIOCARD
+            BMI  :OFF
             BEQ  :MOCK
             JMP  ENSQSTOP
 :MOCK       JMP  MOCKSTOP
+:OFF        RTS
 
 
 * Configure an oscillator to play a note
@@ -525,29 +527,35 @@ AUDIOSTOP   LDA  AUDIOCARD
 * Preserves all registers
 AUDIONOTE   PHA
             LDA   AUDIOCARD
+            BMI   :OFF
             BEQ   :MOCK
             PLA
             JMP  ENSQNOTE
 :MOCK       PLA
             JMP  MOCKNOTE
+:OFF        PLA
+            RTS
 
 
 * Adjust frequency of  oscillator
 * On entry: X - oscillator number 0-3 , Y - frequency to set
 * Preserves X & Y
 AUDIOFREQ   LDA   AUDIOCARD
+            BMI   :OFF
             BEQ   :MOCK
             JMP  ENSQFREQ
 :MOCK       JMP  MOCKFREQ
-
+:OFF        RTS
 
 * Adjust amplitude of  oscillator
 * On entry: X - oscillator number 0-3 , Y - amplitude to set
 * Preserves X & Y
 AUDIOAMP    LDA   AUDIOCARD
+            BMI   :OFF
             BEQ   :MOCK
             JMP  ENSQAMP
 :MOCK       JMP  MOCKAMP
+:OFF        RTS
 
 
 * Handle envelope tick counter

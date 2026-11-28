@@ -41,11 +41,8 @@ MOCK_AY_WRITE      EQU   $6
 MOCK_AY_LATCH_ADDR EQU   $7
 
 
-* Initialize Mockingboard
-MOCKINIT    STZ   MOCKSLOT                  ; MOCKSLOT=$C400 for slot 4
-            LDA   #$C4
-            STA   MOCKSLOT+1
-            LDA   #$FF                      ; All VIA pins output
+* Initialize Mockingboard (MOCKSLOT set by ROMMENU)
+MOCKINIT    LDA   #$FF                      ; All VIA pins output
             LDY   #MOCK_6522_DDRB1
             STA   (MOCKSLOT),Y
             LDY   #MOCK_6522_DDRA1
