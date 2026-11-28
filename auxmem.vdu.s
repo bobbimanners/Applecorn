@@ -1199,29 +1199,15 @@ VDU26LP       STA   VDUVARS,X              ; Clear all windows
               STA   TXTWINRGT              ; Text window width
               LDY   VDUPIXELS
               BEQ   VDU26QUIT              ; No graphics
-              BIT   VDUBANK                ; Is this a GS?
-              BPL   VDU26PT2               ; Nope
               >>>   XF2MAIN,SHRVDU26
 VDU26RET      >>>   ENTAUX
-VDU26PT2      LDX   #GFXWINRGT-VDUVARS
-              JSR   VDU26SCALE             ; GFXWID=TXTWID*PIXELS-1
-              LDA   TXTWINBOT
-              LDY   #8                     ; GFXHGT=TXTHGT*8-1
-              LDX   #GFXWINTOP-VDUVARS
-*
-* Convert text count to pixel count
-* VDUVARS,X=(A+1)*Y-1
-VDU26SCALE    PHA
-              CLC
-              ADC   VDUVARS+0,X
-              ORA   #$01
-              STA   VDUVARS+0,X
-              LDA   VDUVARS+1,X
-              ADC   #$00
-              STA   VDUVARS+1,X
-              PLA
-              DEY
-              BNE   VDU26SCALE
+              LDA   #$FF
+              STA   GFXWINRGT
+              STA   GFXWINTOP
+              LDA   #4
+              STA   GFXWINRGT+1
+              DEC   A
+              STA   GFXWINTOP+1
 VDU26QUIT     RTS
 
 * VDU 28,left,bottom,right,top - define text window
@@ -1248,10 +1234,10 @@ VDU28C        LDY   #TXTWINLFT+3-VDUVARS   ; Copy to txt window params
 VDU28EXIT     RTS
 
 * VDU 24,left;bottom;right;top; - define graphics window
-VDU24         BIT   VDUBANK                ; Check if this is a GS
-              BMI   :GS
-              RTS                          ; If not, hasta la vista
-:GS           LDX   #$05
+VDU24         LDA   VDUPIXELS
+              BNE   :GFX
+              RTS
+:GFX          LDX   #$05
               JSR   ADJORIG                ; Adjust x2,y2
               LDX   #$01
               JSR   ADJORIG                ; Adjust x1,y1
@@ -1318,7 +1304,7 @@ VDUCOPYEXIT   RTS
 * x is in VDUQ+5,VDUQ+6
 * y is in VDUQ+7,VDUQ+8
 *
-* Lines/points clipped to the physical screen by GFXCLIPPLOT.
+* Lines/points clipped to the graphics window by GFXCLIPPLOT.
 
 VDU25         LDA   VDUQ+4
               AND   #$04                   ; Bit 2 set -> absolute

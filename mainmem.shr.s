@@ -838,6 +838,7 @@ SHRPOINT      REP   #$30                   ; 16 bit M & X
               RTS
 SHRPOINT2     SEP   #$30                   ; 8 bit M & X
               MX    %11                    ; Tell Merlin
+SHRPOINTFAST                       ; Native 8-bit M/X, known clipped pixel
 
               LDX   A2L                    ; Screen row (Y-coord)
               LDA   SHRROWSL,X             ; Look up addr (LS byte)
@@ -1073,7 +1074,7 @@ SHRLINELO     MX    %00                    ; Tell merlin 16 bit M & X
               PHX
               SEP   #$30                   ; 8 bit M & X
               MX    %11                    ; Tell Merlin
-              JSR   SHRPOINT               ; x in A1L/H, y in A2L
+              JSR   SHRPOINTFAST               ; x in A1L/H, y in A2L
               REP   #$31                   ; 16 bit M & X, CLC
               MX    %00                    ; Tell Merlin
               PLX
@@ -1149,7 +1150,7 @@ SHRLINEHI     MX    %00                    ; Tell Merlin 16 bit M & X
               PHX
               SEP   #$30                   ; 8 bit M & X
               MX    %11                    ; Tell Merlin
-              JSR   SHRPOINT               ; x in A1L/H, y in A2L
+              JSR   SHRPOINTFAST               ; x in A1L/H, y in A2L
               REP   #$31                   ; 16 bit M & X, CLC
               MX    %00                    ; Tell Merlin
               PLX
@@ -1456,21 +1457,15 @@ SHRVDU16V     PHA
 * Validate graphics window parms & store if okay
 * First 8 bytes of SHRVDUQ: left, bottom, right, top
 SHRVDU24      >>>   ENTMAIN
-              CLC                          ; 65816 native mode
+              JSR   CLIPSETWIN             ; 65C02: validate and save logical bounds
+              BCC   :BAD8
+              LDA   SHRPIXELS
+              CMP   #7                    ; HGR, including IIgs MODE 4
+              BEQ   :OK8
+              CLC
               XCE
-              REP   #$30                   ; 16 bit M & X
-              MX    %00                    ; Tell Merlin
-              LDA   SHRVDUQ+4              ; Right
-              CMP   SHRVDUQ+0              ; Left
-              BCC   :BAD                   ; right<left
-              CMP   #1280                  ; width
-              BCS   :BAD                   ; right>=width
-              LDA   SHRVDUQ+6              ; Top
-              CMP   SHRVDUQ+2              ; Bottom
-              BCC   :BAD                   ; top<bottom
-              CMP   #1024                  ; height
-              BCS   :BAD                   ; top>=height
-             
+              REP   #$30
+              MX    %00
               LDX   #$00                   ; Start of SHRVDUQ 
               JSR   SHRCOORD2              ; Convert left, bottom
               LDA   A1L                    ; left converted
@@ -1486,15 +1481,18 @@ SHRVDU24      >>>   ENTMAIN
 
               SEC                          ; 65816 emulation mode
               XCE
-              >>>   XF2AUX,VDU24RET
-:BAD          SEC                          ; 65816 emulation mode
-              XCE
-              >>>   XF2AUX,VDUXXRET
+              MX    %11
+:OK8          >>>   XF2AUX,VDU24RET
+:BAD8         >>>   XF2AUX,VDUXXRET
 
 
 * Reset graphics window
 * Initialize other locals (called on MODE)
 SHRVDU26      >>>   ENTMAIN
+              JSR   CLIPRESET
+              LDA   SHRPIXELS
+              CMP   #7
+              BEQ   :RETURN
 
               STZ   SHRWINLFT+0            ; Graphics window
               STZ   SHRWINLFT+1
@@ -1522,7 +1520,7 @@ SHRVDU26      >>>   ENTMAIN
               STZ   SHRYPIXEL+0
               STZ   SHRYPIXEL+1
 
-              >>>   XF2AUX,VDU26RET
+:RETURN       >>>   XF2AUX,VDU26RET
 
 
 * Set up default palette

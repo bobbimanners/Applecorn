@@ -3,8 +3,9 @@
 * 65C02, no additional zero page. GPLv3 (Applecorn contribution).
 * CLIPPTS: requested end (x,y), previous start (x,y), signed words.
 * CLIPSTATUS: bit7 reject, bit1 line (load start), bit0 end clipped.
-* Full screen: inclusive 0..1279, 0..1023. SHR still clips its window.
+* CLIPWIN: inclusive logical left,bottom,right,top; set by VDU24/26.
 
+CLIPWIN       DS    8
 CLIPPTS       DS    8
 CLIPMODE      DS    1
 CLIPSTATUS    DS    1
@@ -83,15 +84,31 @@ CLIPSWAP      LDA   CLIPFLIP
 CLIPOUT       LDY   #0
               LDA   CLIPPTS+1,X
               BMI   :LEFT
-              CMP   #5
-              BCC   :Y
+              LDA   CLIPPTS,X
+              CMP   CLIPWIN
+              LDA   CLIPPTS+1,X
+              SBC   CLIPWIN+1
+              BCC   :LEFT
+              LDA   CLIPWIN+4
+              CMP   CLIPPTS,X
+              LDA   CLIPWIN+5
+              SBC   CLIPPTS+1,X
+              BCS   :Y
               LDY   #2
               BRA   :Y
 :LEFT         LDY   #1
 :Y            LDA   CLIPPTS+3,X
               BMI   :BOTTOM
-              CMP   #4
-              BCC   :DONE
+              LDA   CLIPPTS+2,X
+              CMP   CLIPWIN+2
+              LDA   CLIPPTS+3,X
+              SBC   CLIPWIN+3
+              BCC   :BOTTOM
+              LDA   CLIPWIN+6
+              CMP   CLIPPTS+2,X
+              LDA   CLIPWIN+7
+              SBC   CLIPPTS+3,X
+              BCS   :DONE
               TYA
               ORA   #8
               RTS
@@ -104,24 +121,24 @@ CLIPOUT       LDY   #0
 * Clip point 0 to one edge. The distance ratio is unsigned:
 * N = abs(edge-p0), D = abs(p1-p0), 0 < N <= D <= 65535.
 * Other axis becomes p0 +/- floor(abs(p1-p0)*N/D).
-CLIPHIT       STZ   CLIPEDGE
-              STZ   CLIPEDGE+1
-              LDX   #0
+CLIPHIT       LDX   #0
+              LDY   #0
               LDA   CLIPCODE
               AND   #3
               BNE   :XEDGE
               LDX   #2
+              LDY   #2
               LDA   CLIPCODE
               AND   #4
               BNE   :LOW
-              LDA   #3
               BRA   :HIGH
 :XEDGE        AND   #1
               BNE   :LOW
-              LDA   #4
-:HIGH         STA   CLIPEDGE+1
-              LDA   #$FF
-              STA   CLIPEDGE
+:HIGH         TYA
+              CLC
+              ADC   #4
+              TAY
+              JSR   CLIPGETEDGE
 * High edge: p0 > edge >= p1.
               SEC
               LDA   CLIPPTS,X
@@ -139,7 +156,8 @@ CLIPHIT       STZ   CLIPEDGE
               STA   CLIPDEN+1
               BRA   :SNAP
 * Low edge: p0 < edge <= p1.
-:LOW          SEC
+:LOW          JSR   CLIPGETEDGE
+              SEC
               LDA   CLIPEDGE
               SBC   CLIPPTS,X
               STA   CLIPNUM
@@ -201,6 +219,12 @@ CLIPHIT       STZ   CLIPEDGE
               STA   CLIPPTS+1,X
               RTS
 
+CLIPGETEDGE   LDA   CLIPWIN,Y
+              STA   CLIPEDGE
+              LDA   CLIPWIN+1,Y
+              STA   CLIPEDGE+1
+              RTS
+
 * Unsigned 16x16 -> 32, then 32/16 -> 16.
 * Preconditions: denominator nonzero, numerator <= denominator.
 * Product upper word is then strictly less than denominator.
@@ -253,4 +277,85 @@ CLIPMULDIV    LDA   CLIPNUM
 :NEXT         DEY
               BNE   :DIV
               RTS
+* Validate VDU24 absolute logical coordinates, in SHRVDUQ+0..7.
+* Unsigned tests also reject negative endpoints. Carry set on success.
+* Commit only a valid rectangle. Does not alter SHRVDUQ.
+CLIPSETWIN    CLD
+              LDA   SHRVDUQ+5
+              CMP   #5
+              BCS   :BAD
+              LDA   SHRVDUQ+7
+              CMP   #4
+              BCS   :BAD
+              LDA   SHRVDUQ+4
+              CMP   SHRVDUQ
+              LDA   SHRVDUQ+5
+              SBC   SHRVDUQ+1
+              BCC   :BAD
+              LDA   SHRVDUQ+6
+              CMP   SHRVDUQ+2
+              LDA   SHRVDUQ+7
+              SBC   SHRVDUQ+3
+              BCC   :BAD
+              LDX   #7
+:COPY         LDA   SHRVDUQ,X
+              STA   CLIPWIN,X
+              DEX
+              BPL   :COPY
+              SEC
+              RTS
+:BAD          CLC
+              RTS
+
+* Reset on VDU26 and MODE in both graphics backends.
+CLIPRESET     LDX   #7
+:COPY         LDA   CLIPDEFAULT,X
+              STA   CLIPWIN,X
+              DEX
+              BPL   :COPY
+              RTS
+CLIPDEFAULT   DW    0,0,1279,1023
+
+* HGR CLG: set FDRAW rectangle to the logical window, in screen pixels.
+* Same floor scaling as HGRCOORD. Y increases upwards logically.
+* Main memory, 65C02 binary arithmetic. Uses clipping scratch only.
+CLIPHGRRECT   CLD
+              LDX   #0
+              JSR   CLIPHGRX
+              LDA   CLIPPROD
+              STA   FDRAWADDR+6
+              LDA   CLIPPROD+1
+              STA   FDRAWADDR+7
+              LDX   #4
+              JSR   CLIPHGRX
+              LDA   CLIPPROD
+              STA   FDRAWADDR+9
+              LDA   CLIPPROD+1
+              STA   FDRAWADDR+10
+              LDX   #6
+              JSR   CLIPHGRY
+              STA   FDRAWADDR+8
+              LDX   #2
+              JSR   CLIPHGRY
+              STA   FDRAWADDR+11
+              RTS
+CLIPHGRX      LDA   #7
+              LDY   #32
+              BRA   CLIPHGRSCALE
+CLIPHGRY      LDA   #3
+              LDY   #16
+              JSR   CLIPHGRSCALE
+              SEC
+              LDA   #191
+              SBC   CLIPPROD
+              RTS
+CLIPHGRSCALE  STA   CLIPNUM
+              STZ   CLIPNUM+1
+              STY   CLIPDEN
+              STZ   CLIPDEN+1
+              LDA   CLIPWIN,X
+              STA   CLIPMAG
+              LDA   CLIPWIN+1,X
+              STA   CLIPMAG+1
+              JMP   CLIPMULDIV
 CLIPEND

@@ -6,6 +6,12 @@
 
 * Call FDraw Clear routine
 CLRHGR      >>>   ENTMAIN
+              LDX   #7
+:TEST         LDA   CLIPWIN,X
+              CMP   CLIPDEFAULT,X
+              BNE   :WINDOW
+              DEX
+              BPL   :TEST
             LDA   BGCOLOR
             STA   FDRAWADDR+5
             JSR   FDRAWADDR+16      ; FDRAW: SetColor
@@ -13,6 +19,21 @@ CLRHGR      >>>   ENTMAIN
             LDA   FGCOLOR
             STA   FDRAWADDR+5
             JSR   FDRAWADDR+16      ; FDRAW: SetColor
+              BRA   :RETURN
+:WINDOW       JSR   CLIPHGRRECT
+              STZ   FDRAWADDR+5           ; Set replace (not XOR) mode
+              JSR   FDRAWADDR+43
+              LDA   BGCOLOR
+              STA   FDRAWADDR+5
+              JSR   FDRAWADDR+16
+              JSR   FDRAWADDR+34          ; Fill window rectangle
+              LDA   LINETYPE
+              STA   FDRAWADDR+5
+              JSR   FDRAWADDR+43
+              LDA   FGCOLOR
+              STA   FDRAWADDR+5
+              JSR   FDRAWADDR+16
+:RETURN
             >>>   XF2AUX,VDU16RET
 
 * Call FDraw SetLineMode routine
