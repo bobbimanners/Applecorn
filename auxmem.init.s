@@ -74,6 +74,7 @@ MOSINIT     SEI                   ; Ensure IRQs disabled
             INC   OSLPTR+1        ; Update dest
             BMI   :L1             ; Loop until wrap past &FFFF
 *
+            LDY   #$95            ; Preserve MOS below $FF95
 :L2         LDA   MOSVEND-AUXMOS+AUXMOS1-256,Y
             STA   $FF00,Y         ; Copy MOS API and vectors
             INY                   ; to proper place

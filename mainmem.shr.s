@@ -978,18 +978,17 @@ SHRPLOTCLR    EOR   #$FF                   ; Invert bits
 * y1 in A2L
 * Called in emulation mode.
 * Uses TMPZP+0,+1
-SHRLINE       LDA   A2L                    ; y1
-              SEC
-              SBC   SHRYPIXEL              ; Subtract y0
-              BPL   :S1                    ; Skip if +ve
-              EOR   #$FF                   ; Negate if -ve
-              INC   A
-:S1           STA   TMPZP+0                ; abs(y1 - y0)
-              STZ   TMPZP+1                ; Pad to 16 bit
-              CLC                          ; 65816 native mode
+SHRLINE       CLC                          ; 65816 native mode
               XCE
               REP   #$30                   ; 16 bit M & X
-              MX    %00                    ; Tell Merlin
+              MX    %00
+              LDA   A2L                    ; y1 (word)
+              SEC
+              SBC   SHRYPIXEL
+              BPL   :S1
+              EOR   #$FFFF
+              INC   A
+:S1           STA   TMPZP                  ; abs(y1 - y0), word
               LDA   A1L                    ; Load x1 (A1L,A1H)
               SEC
               SBC   SHRXPIXEL              ; Subtract x0

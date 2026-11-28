@@ -1318,7 +1318,7 @@ VDUCOPYEXIT   RTS
 * x is in VDUQ+5,VDUQ+6
 * y is in VDUQ+7,VDUQ+8
 *
-* TO DO: Clip to viewport
+* Lines/points clipped to the physical screen by GFXCLIPPLOT.
 
 VDU25         LDA   VDUQ+4
               AND   #$04                   ; Bit 2 set -> absolute
@@ -1341,7 +1341,7 @@ VDU25BACKUP2  LDA   GFXPOSNX,X             ; POSN becomes LAST
               BPL   VDU25BACKUP2
               LDA   VDUPIXELS
               BEQ   :S2
-              JSR   GFXPLOTTER
+              JSR   GFXCLIPPLOT
 :S2           LDA   KEYBOARD               ; This and PRCHRC need to be
               EOR   #$80                   ; made more generalised
               BMI   VDU25EXIT              ; No key pressed

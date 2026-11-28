@@ -278,6 +278,7 @@ MAINZP      MAC
             PUT   AUXMEM.INIT
             PUT   AUXMEM.VERS
             PUT   AUXMEM.VDU
+            PUT   AUXMEM.CLIP
             PUT   AUXMEM.HGR
             PUT   AUXMEM.SHR
             PUT   AUXMEM.HOSTFS
@@ -302,6 +303,7 @@ MAINZP      MAC
             PUT   MAINMEM.MOCK
             PUT   MAINMEM.MOCKFREQ
             PUT   MAINMEM.FONT8
+            PUT   MAINMEM.CLIP
 
 * Automatically save the object file:
             SAV   APLCORN.SYSTEM

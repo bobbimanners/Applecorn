@@ -1,0 +1,256 @@
+* MAINMEM.CLIP.S
+* Cohen-Sutherland clipping in BBC logical coordinates.
+* 65C02, no additional zero page. GPLv3 (Applecorn contribution).
+* CLIPPTS: requested end (x,y), previous start (x,y), signed words.
+* CLIPSTATUS: bit7 reject, bit1 line (load start), bit0 end clipped.
+* Full screen: inclusive 0..1279, 0..1023. SHR still clips its window.
+
+CLIPPTS       DS    8
+CLIPMODE      DS    1
+CLIPSTATUS    DS    1
+CLIPCODE      DS    1
+CLIPFLIP      DS    1
+CLIPEDGE      DS    2
+CLIPNUM       DS    2
+CLIPDEN       DS    2
+CLIPMAG       DS    2
+CLIPPROD      DS    4
+CLIPSIGN      DS    1
+
+CLIPENTRY     >>>   ENTMAIN
+              CLD
+              JSR   CLIPLINE
+              >>>   XF2AUX,CLIPRET
+
+* Can also call directly in main memory, 8-bit binary mode.
+CLIPLINE      STZ   CLIPSTATUS
+              STZ   CLIPFLIP
+              LDX   #0
+              JSR   CLIPOUT
+              STA   CLIPCODE
+              LDA   CLIPMODE
+              AND   #$F0
+              BEQ   CLIPISLINE
+* Point: only the requested end matters.
+              LDA   CLIPCODE
+              BNE   CLIPREJECT
+              RTS
+CLIPISLINE    LDA   #2
+              LDX   CLIPCODE
+              BEQ   :S1
+              ORA   #1
+:S1           STA   CLIPSTATUS
+CLIPLOOP      LDX   #4
+              JSR   CLIPOUT
+              TAY
+              AND   CLIPCODE
+              BNE   CLIPREJECT
+              TYA
+              ORA   CLIPCODE
+              BEQ   CLIPACCEPT
+              LDA   CLIPCODE
+              BNE   :S2
+* First point inside: work on the other one, then restore order.
+              STY   CLIPCODE
+              JSR   CLIPSWAP
+:S2           JSR   CLIPHIT
+              LDX   #0
+              JSR   CLIPOUT
+              STA   CLIPCODE
+              BRA   CLIPLOOP
+CLIPREJECT    LDA   #$80
+              STA   CLIPSTATUS
+              RTS
+CLIPACCEPT    LDA   CLIPFLIP
+              BEQ   :DONE
+              JSR   CLIPSWAP
+:DONE         RTS
+
+CLIPSWAP      LDA   CLIPFLIP
+              EOR   #1
+              STA   CLIPFLIP
+              LDX   #3
+:L1           LDA   CLIPPTS,X
+              LDY   CLIPPTS+4,X
+              STA   CLIPPTS+4,X
+              TYA
+              STA   CLIPPTS,X
+              DEX
+              BPL   :L1
+              RTS
+
+* Outcode X=0 or 4. Left=1, right=2, bottom=4, top=8.
+CLIPOUT       LDY   #0
+              LDA   CLIPPTS+1,X
+              BMI   :LEFT
+              CMP   #5
+              BCC   :Y
+              LDY   #2
+              BRA   :Y
+:LEFT         LDY   #1
+:Y            LDA   CLIPPTS+3,X
+              BMI   :BOTTOM
+              CMP   #4
+              BCC   :DONE
+              TYA
+              ORA   #8
+              RTS
+:BOTTOM       TYA
+              ORA   #4
+              RTS
+:DONE         TYA
+              RTS
+
+* Clip point 0 to one edge. The distance ratio is unsigned:
+* N = abs(edge-p0), D = abs(p1-p0), 0 < N <= D <= 65535.
+* Other axis becomes p0 +/- floor(abs(p1-p0)*N/D).
+CLIPHIT       STZ   CLIPEDGE
+              STZ   CLIPEDGE+1
+              LDX   #0
+              LDA   CLIPCODE
+              AND   #3
+              BNE   :XEDGE
+              LDX   #2
+              LDA   CLIPCODE
+              AND   #4
+              BNE   :LOW
+              LDA   #3
+              BRA   :HIGH
+:XEDGE        AND   #1
+              BNE   :LOW
+              LDA   #4
+:HIGH         STA   CLIPEDGE+1
+              LDA   #$FF
+              STA   CLIPEDGE
+* High edge: p0 > edge >= p1.
+              SEC
+              LDA   CLIPPTS,X
+              SBC   CLIPEDGE
+              STA   CLIPNUM
+              LDA   CLIPPTS+1,X
+              SBC   CLIPEDGE+1
+              STA   CLIPNUM+1
+              SEC
+              LDA   CLIPPTS,X
+              SBC   CLIPPTS+4,X
+              STA   CLIPDEN
+              LDA   CLIPPTS+1,X
+              SBC   CLIPPTS+5,X
+              STA   CLIPDEN+1
+              BRA   :SNAP
+* Low edge: p0 < edge <= p1.
+:LOW          SEC
+              LDA   CLIPEDGE
+              SBC   CLIPPTS,X
+              STA   CLIPNUM
+              LDA   CLIPEDGE+1
+              SBC   CLIPPTS+1,X
+              STA   CLIPNUM+1
+              SEC
+              LDA   CLIPPTS+4,X
+              SBC   CLIPPTS,X
+              STA   CLIPDEN
+              LDA   CLIPPTS+5,X
+              SBC   CLIPPTS+1,X
+              STA   CLIPDEN+1
+:SNAP         LDA   CLIPEDGE
+              STA   CLIPPTS,X
+              LDA   CLIPEDGE+1
+              STA   CLIPPTS+1,X
+              TXA
+              EOR   #2
+              TAX
+* Signed comparison via N xor V on high-byte subtraction.
+* The absolute difference may be 65535, so keep unsigned magnitude.
+              STZ   CLIPSIGN
+              SEC
+              LDA   CLIPPTS+4,X
+              SBC   CLIPPTS,X
+              STA   CLIPMAG
+              LDA   CLIPPTS+5,X
+              SBC   CLIPPTS+1,X
+              STA   CLIPMAG+1
+              BVC   :SIGN
+              EOR   #$80
+:SIGN         BPL   :CALC
+              INC   CLIPSIGN
+              SEC
+              LDA   #0
+              SBC   CLIPMAG
+              STA   CLIPMAG
+              LDA   #0
+              SBC   CLIPMAG+1
+              STA   CLIPMAG+1
+:CALC         JSR   CLIPMULDIV       ; X preserved
+              LDA   CLIPSIGN
+              BNE   :SUB
+              CLC
+              LDA   CLIPPTS,X
+              ADC   CLIPPROD
+              STA   CLIPPTS,X
+              LDA   CLIPPTS+1,X
+              ADC   CLIPPROD+1
+              STA   CLIPPTS+1,X
+              RTS
+:SUB          SEC
+              LDA   CLIPPTS,X
+              SBC   CLIPPROD
+              STA   CLIPPTS,X
+              LDA   CLIPPTS+1,X
+              SBC   CLIPPROD+1
+              STA   CLIPPTS+1,X
+              RTS
+
+* Unsigned 16x16 -> 32, then 32/16 -> 16.
+* Preconditions: denominator nonzero, numerator <= denominator.
+* Product upper word is then strictly less than denominator.
+* X preserved. Y destroyed. Result low word of CLIPPROD.
+CLIPMULDIV    LDA   CLIPNUM
+              STA   CLIPPROD
+              LDA   CLIPNUM+1
+              STA   CLIPPROD+1
+              STZ   CLIPPROD+2
+              STZ   CLIPPROD+3
+              LDY   #16
+:MUL          LDA   CLIPPROD
+              LSR   A
+              BCC   :SHIFT
+              CLC
+              LDA   CLIPPROD+2
+              ADC   CLIPMAG
+              STA   CLIPPROD+2
+              LDA   CLIPPROD+3
+              ADC   CLIPMAG+1
+              STA   CLIPPROD+3
+:SHIFT        ROR   CLIPPROD+3
+              ROR   CLIPPROD+2
+              ROR   CLIPPROD+1
+              ROR   CLIPPROD
+              DEY
+              BNE   :MUL
+              LDY   #16
+:DIV          ASL   CLIPPROD
+              ROL   CLIPPROD+1
+              ROL   CLIPPROD+2
+              ROL   CLIPPROD+3
+* Carry here is the 17th bit of the remainder.
+              BCS   :TAKE
+              LDA   CLIPPROD+3
+              CMP   CLIPDEN+1
+              BCC   :NEXT
+              BNE   :TAKE
+              LDA   CLIPPROD+2
+              CMP   CLIPDEN
+              BCC   :NEXT
+:TAKE         SEC
+              LDA   CLIPPROD+2
+              SBC   CLIPDEN
+              STA   CLIPPROD+2
+              LDA   CLIPPROD+3
+              SBC   CLIPDEN+1
+              STA   CLIPPROD+3
+              INC   CLIPPROD
+:NEXT         DEY
+              BNE   :DIV
+              RTS
+CLIPEND
