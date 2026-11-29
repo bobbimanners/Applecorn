@@ -167,15 +167,10 @@ AUXMOS      EQU   $D000       ; Final location in aux LC
 * routine in aux memory
 XF2AUX      MAC
             SEI               ; Disable IRQ before XFER
-            LDX   LCBANK1     ; R/W LC RAM, bank 1
-            LDX   LCBANK1
             LDX   #<]1
             STX   STRTL
             LDX   #>]1
-            STX   STRTH
-            SEC               ; Use aux memory
-            BIT   RTSINSTR    ; Set V: use alt ZP and LC
-            JMP   XFER
+            JMP   XFERAUX     ; X=destination high byte
             EOM
 
 * Called by code running in aux mem to invoke a
@@ -185,13 +180,7 @@ XF2MAIN     MAC
             LDX   #<]1
             STX   STRTL
             LDX   #>]1
-            STX   STRTH
-            TSX
-            STX   $0101       ; Save alt SP
-            LDX   $0100       ; Load main SP into X
-            CLC               ; Use main mem
-            CLV               ; Use main ZP and LC
-            JMP   XFER
+            JMP   XFERMAIN    ; X=destination high byte
             EOM
 
 * Macro called on re-entry to aux memory

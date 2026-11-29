@@ -441,6 +441,17 @@ PRERR1
 NULLRTS     RTS
 
 
+* Shared tail of XF2MAIN, entered by JMP in aux LC.
+* IRQs disabled, STRTL set, X=destination high byte.
+* Preserve A,Y and the stack; no JSR/RTS here.
+XFERMAIN    STX   STRTH
+            TSX
+            STX   $0101           ; Save alt SP
+            LDX   $0100           ; Load main SP into X
+            CLC                   ; Use main mem
+            CLV                   ; Use main ZP and LC
+            JMP   XFER
+
 * Default page 2 contents
 *************************
 DEFVEC      DW    NULLRTS          ; $200 USERV

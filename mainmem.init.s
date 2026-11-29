@@ -56,3 +56,12 @@ RESETHW      SEC
              JSR   MOCKINIT          ; Initialize selected Mockingboard
 RTSINSTR     RTS
 
+* Shared tail of XF2AUX, entered by JMP in main memory.
+* IRQs disabled, STRTL set, X=destination high byte.
+XFERAUX     STX   STRTH
+            BIT   LCBANK1          ; R/W LC RAM, bank 1
+            BIT   LCBANK1
+            SEC                    ; Use aux memory
+            BIT   RTSINSTR         ; Set V: use alt ZP and LC
+            JMP   XFER
+
