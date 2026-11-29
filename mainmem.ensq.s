@@ -278,6 +278,7 @@ ENSQAMP     PHX
 
 * Ensoniq interrupt service routine - just calls generic audio ISR
 ENSQISR     CLD
+              JSR   TTFLASHTICK
             JSR   AUDIOISR
             RTL
 

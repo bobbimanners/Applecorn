@@ -139,27 +139,20 @@ TTGETPOS      LDA   VDUTEXTY
               SEC
               RTS
 
-* Full-width scroll can copy the pixels: row attributes remain identical.
-* A partial scroll changes the attribute context on the destination row.
-* Return carry set only for a partial-width GS MODE 7 scroll.
+* Double-height row parity may change on any MODE 7 scroll.
+* Return carry set for GS MODE 7; reconstruct the complete destination row.
 TTSCROLLCHECK LDA   VDUSCREEN
               CMP   #$60
-              BNE   :NO
-              LDA   TXTWINLFT
-              BNE   :YES
-              LDA   TXTWINRGT
-              CMP   #39
-              BNE   :YES
-:NO           CLC
+              BEQ   :YES
+              CLC
               RTS
 :YES          SEC
               RTS
 
-* A=destination row. Redraw suffix from left edge of window, not just
-* the window itself; attributes can affect cells beyond its right edge.
+* A=destination row. Reconstruct all 40 cells, including row parity.
 TTSCROLLROW   PHX
               PHY
-              LDY   TXTWINLFT
+              LDY   #0
               JSR   TTRUN
               PLY
               PLX

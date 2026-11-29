@@ -808,6 +808,12 @@ VDU22         JSR   NEGCALL                ; Find machine type
               STA   SHRPIXELS
               >>>   WRTAUX
 :TTMODEDONE
+              PHA
+              LDA   VDUSCREEN
+              >>>   WRTMAIN
+              STA   TTACTIVE
+              >>>   WRTAUX
+              PLA
               LDA   #$01
               JSR   CLRSTATUS              ; Clear everything except PrinterEcho
               LDA   #'_'                   ; Set up default cursors

@@ -91,6 +91,7 @@ SHRXPLDFONT   >>>   ENTMAIN
               CMP   #128                   ; 96 chars in FONT8
               BNE   :L1
               JSR   SHRCLR24               ; Clear row 24
+              JSR   TTRESET
               >>>   XF2AUX,SHRV22RET
 
 
