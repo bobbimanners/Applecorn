@@ -15,9 +15,7 @@ GFXCLIPPLOT   LDA   VDUQ+4
               LDA   VDUQ+4
               AND   #$F8
               CMP   #$50
-              BNE   :OLD
-              BIT   VDUSCREEN
-              BMI   :CLIP           ; HGR triangle, SHR deferred
+              BEQ   :CLIP           ; HGR or SHR triangle
 :OLD          JMP   GFXPLOTTER
 :CLIP         LDX   #7
               >>>   WRTMAIN

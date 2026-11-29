@@ -142,12 +142,12 @@ IOBUF3      EQU   $1800
 IOBUF4      EQU   $1C00
 
 * 512 byte buffer sufficient for one disk block
-BLKBUF      EQU   $9000       ; Can't use $400 as ProDOS uses
-BLKBUFEND   EQU   $9200       ;  'hidden' bytes within screen
+BLKBUF      EQU   $B800       ; Can't use $400 as ProDOS uses
+BLKBUFEND   EQU   $BA00       ;  'hidden' bytes within screen
 
 * 512 byte buffer for file copy (*COPY)
-COPYBUF     EQU   $9200       ; File copy needs separate buffer
-*COPYBUFEND  EQU   $9400
+COPYBUF     EQU   $BA00       ; File copy needs separate buffer
+*COPYBUFEND  EQU   $BC00
 
 * Location of FDraw library in main memory
 FDRAWADDR   EQU   $9400

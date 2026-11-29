@@ -1,12 +1,19 @@
-* MAINMEM.TRI.S - stage 1 HGR triangle rasterizer (65C02)
+* MAINMEM.TRI.S - stage 2 HGR/SHR triangle rasterizer (65C02)
 * GPLv3, Applecorn contribution.
 * Input: CLIPPTS = current, previous logical points; TRIPREV = third.
 * The vertex workspace is biased unsigned pixel coordinates:
-* X = floor(logicalX*7/32)+$1C00, Y = 191-floor(logicalY*3/16)+$1800.
+* X = floor(logicalX*xscale)+$4000, Y = ymax-floor(logicalY*yscale)+$2000.
 * Sorted by Y. Fill half-open [top,bottom), [ceil(left),ceil(right)).
 * Each edge holds floor(X), error, signed quotient, remainder, divisor.
 * No per-scanline multiplication/division or permanent ZP allocation.
 TRIPTS        EQU   CLIPPTS         ; 8-byte CLIPPTS followed by 4-byte TRIPREV
+TRIXADD       DS    1               ; high-byte correction after biased scaling
+TRIYMAX       DS    1               ; 191 or 199
+TRIYBASE      DS    1               ; high byte of Y inversion constant
+TRIXNUM       DS    1
+TRIXDEN       DS    1
+TRIYNUM       DS    1
+TRIYDEN       DS    1
 TRIWIN        DS    6               ; left word, top, right word exclusive, bottom
 TRIROW        DS    1
 TRILIMIT      DS    1               ; exclusive
@@ -20,7 +27,10 @@ TRIESTEP      EQU   TRIEX+4
 TRIEREM       EQU   TRIEX+6
 TRIEDEN       EQU   TRIEX+8
 *
-TRIFILL       LDA   CLIPMODE
+TRIFILL       LDA   SHRPIXELS
+              CMP   #7
+              BNE   :SHR
+              LDA   CLIPMODE
               STA   PLOTMODE
               JSR   SETCOLOR
               JSR   CLIPHGRRECT
@@ -29,11 +39,52 @@ TRIFILL       LDA   CLIPMODE
               STA   TRIWIN,X
               DEX
               BPL   :COPYWIN
+              LDX   #0
+              BRA   TRISETUP
+:SHR          LDA   CLIPMODE
+              STA   SHRVDUQ+4
+              JSR   SHRPLOTCOL
+              LDA   SHRWINLFT
+              STA   TRIWIN
+              LDA   SHRWINLFT+1
+              STA   TRIWIN+1
+              LDA   SHRWINRGT
+              STA   TRIWIN+3
+              LDA   SHRWINRGT+1
+              STA   TRIWIN+4
+              SEC
+              LDA   #199
+              SBC   SHRWINTOP
+              STA   TRIWIN+2
+              SEC
+              LDA   #199
+              SBC   SHRWINBTM
+              STA   TRIWIN+5
+              LDX   #7              ; SHR 640 parameter record
+              LDA   SHRPIXELS
+              CMP   #2
+              BNE   :DRAW
+              LDX   #14             ; SHR 320
+:DRAW         JSR   TRISETUP
+              LDA   SHRGFXFGMSK2
+              STA   SHRGFXFGMASK
+              RTS
+* x bias always $4000, y bias always $2000; per-mode scale constants.
+TRIPARAM      DB    $24,191,$38,7,32,3,16
+              DB    $00,199,$39,1,2,25,128
+              DB    $20,199,$39,1,4,25,128
+TRISETUP      LDY   #0
+:PARAM        LDA   TRIPARAM,X
+              STA   TRIXADD,Y
+              INX
+              INY
+              CPY   #7
+              BCC   :PARAM
               LDA   TRIWIN+1
-              ORA   #$1C
+              ORA   #$40
               STA   TRIWIN+1
               LDA   TRIWIN+4
-              ORA   #$1C
+              ORA   #$40
               STA   TRIWIN+4
               INC   TRIWIN+3         ; exclusive right edge
               BNE   :STARTSCALE
@@ -41,23 +92,25 @@ TRIFILL       LDA   CLIPMODE
 :STARTSCALE
 * Scale using biased logical coordinates: no signed multiply needed.
               LDX   #0
-:SCALE        LDA   #7
-              LDY   #32
+:SCALE        LDA   TRIXNUM
+              LDY   TRIXDEN
               JSR   TRISCALE
               LDA   CLIPPROD
               STA   TRIPTS,X
               LDA   CLIPPROD+1
+              CLC
+              ADC   TRIXADD
               STA   TRIPTS+1,X
               INX
               INX
-              LDA   #3
-              LDY   #16
+              LDA   TRIYNUM
+              LDY   TRIYDEN
               JSR   TRISCALE
               SEC
-              LDA   #$BF
+              LDA   TRIYMAX
               SBC   CLIPPROD
               STA   TRIPTS,X
-              LDA   #$30
+              LDA   TRIYBASE
               SBC   CLIPPROD+1
               STA   TRIPTS+1,X
               INX
@@ -110,7 +163,7 @@ TRIDOHALF     LDX   TRIHALF
               LDA   TRIWIN+2
               STA   TRIROW
               LDA   TRIPTS+3,X
-              CMP   #$18
+              CMP   #$20
               BCC   :ENDY
               BNE   :DONE            ; starts below screen
               LDA   TRIPTS+2,X
@@ -121,7 +174,7 @@ TRIDOHALF     LDX   TRIHALF
               INC   A
               STA   TRILIMIT
               LDA   TRIPTS+7,X
-              CMP   #$18
+              CMP   #$20
               BCC   :DONE            ; ends above screen
               BNE   :CHECK
               LDA   TRIPTS+6,X
@@ -176,7 +229,7 @@ TRIINIT       STA   TRIESLOT
               LDA   TRIROW
               SBC   TRIPTS+2,X
               STA   CLIPNUM
-              LDA   #$18
+              LDA   #$20
               SBC   TRIPTS+3,X
               STA   CLIPNUM+1
               STZ   CLIPSIGN
@@ -341,6 +394,9 @@ TRISPAN       LDA   TRIRIGHT
               LDA   TRILEFT+1
               SBC   TRIRIGHT+1
               BCS   :DONE
+              LDA   SHRPIXELS
+              CMP   #7
+              BNE   TRISHRSPAN
               LDA   TRILEFT
               STA   FDRAWADDR+6
               LDA   TRILEFT+1
@@ -351,11 +407,38 @@ TRISPAN       LDA   TRIRIGHT
               SBC   #1
               STA   FDRAWADDR+9
               LDA   TRIRIGHT+1
-              SBC   #$1C
+              SBC   #$40
               STA   FDRAWADDR+10
               LDA   TRIROW
               STA   FDRAWADDR+8
               STA   FDRAWADDR+11
               JMP   FDRAWADDR+28      ; horizontal line, honours line mode
 :DONE         RTS
+* SHRPOINTFAST uses native 8-bit M/X and destroys A1L/H, X and Y.
+* Keep the biased cursor in TRILEFT; Y is bottom-up in SHR.
+TRISHRSPAN    SEC
+              LDA   #199
+              SBC   TRIROW
+              STA   A2L
+              STZ   A2H
+              CLC
+              XCE
+              MX    %11
+:PIXEL        LDA   TRILEFT
+              STA   A1L
+              LDA   TRILEFT+1
+              AND   #3
+              STA   A1H
+              JSR   SHRPOINTFAST
+              INC   TRILEFT
+              BNE   :TEST
+              INC   TRILEFT+1
+:TEST         LDA   TRILEFT
+              CMP   TRIRIGHT
+              LDA   TRILEFT+1
+              SBC   TRIRIGHT+1
+              BCC   :PIXEL
+              SEC
+              XCE
+              RTS
 TRIEND
