@@ -4,13 +4,13 @@
 * Work coordinates use triangle biases ($4000 X, $2000 Y, top-down).
 LNCUR         EQU   CLIPPTS+4
 LNEND         EQU   CLIPPTS
-LNDELTA       DS    4               ; |dx|, |dy|
-LNSIGN        DS    4               ; +1/-1 at offsets 0,2
-LNMAJOR       DS    1               ; 0=X, 2=Y
-LNERROR       DS    2
-LNLEFT        DS    2               ; major steps remaining
-LNSAVEACT     DS    1               ; SHR action saved for explicit invert
-LNFLAGS       DS    1               ; bit0 skip alternate, bit1 omit final
+LNDELTA       EQU   TRIEX+0               ; |dx|, |dy|
+LNSIGN        EQU   TRIEX+4               ; +1/-1 at offsets 0,2
+LNMAJOR       EQU   TRIEX+8               ; 0=X, 2=Y
+LNERROR       EQU   TRIEX+9
+LNLEFT        EQU   TRIEX+11               ; major steps remaining
+LNSAVEACT     EQU   TRIEX+13               ; SHR action saved for explicit invert
+LNFLAGS       EQU   TRIEX+14               ; bit0 skip alternate, bit1 omit final
 *
 LNSPECIAL     LDX   #0
               JSR   CLIPOUT
@@ -23,26 +23,7 @@ LNSPECIAL     LDX   #0
 :SETUP        JSR   TRIGFXSETUP
               JSR   TRIPREP
               STZ   LNFLAGS
-* PLOT 2/6 selects invert independently of GCOL action.
-              LDA   CLIPMODE
-              AND   #3
-              CMP   #2
-              BNE   :CHECKOMIT
-              LDA   SHRPIXELS
-              CMP   #7
-              BNE   :SHRINV
-              LDA   #1
-              STA   FDRAWADDR+5
-              JSR   FDRAWADDR+43
-              LDA   #7
-              STA   FDRAWADDR+5
-              JSR   FDRAWADDR+16
-              BRA   :CHECKOMIT
-:SHRINV       LDA   SHRGFXACTION
-              STA   LNSAVEACT
-              LDA   #4
-              STA   SHRGFXACTION
-:CHECKOMIT
+              JSR   LNINVERT
 * PLOT bit 3 suppresses endpoint only for XOR/INVERT.
               LDA   CLIPMODE
               AND   #8
@@ -202,5 +183,25 @@ LNPIXEL       LDA   LNCUR+3
               ADC   #0
               STA   TRIRIGHT+1
               JMP   TRISPAN
+:DONE         RTS
+LNINVERT
+              LDA   CLIPMODE
+              AND   #3
+              CMP   #2
+              BNE   :DONE
+              LDA   SHRPIXELS
+              CMP   #7
+              BNE   :SHRINV
+              LDA   #1
+              STA   FDRAWADDR+5
+              JSR   FDRAWADDR+43
+              LDA   #7
+              STA   FDRAWADDR+5
+              JSR   FDRAWADDR+16
+              BRA   :DONE
+:SHRINV       LDA   SHRGFXACTION
+              STA   LNSAVEACT
+              LDA   #4
+              STA   SHRGFXACTION
 :DONE         RTS
 LINEEND

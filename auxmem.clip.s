@@ -5,19 +5,17 @@
 * GPLv3 (Applecorn contribution).
 
 GFXCLIPPLOT   LDA   VDUQ+4
+              AND   #$E8
+              CMP   #$48
+              BEQ   :CLIP              ; include search-only fills
+              LDA   VDUQ+4
               AND   #3
               BEQ   :OLD
               LDA   VDUQ+4
               AND   #$E0
               BEQ   :CLIP
-              LDA   VDUQ+4
-              AND   #$F0
-              CMP   #$40
+              CMP   #$40                ; point, both fills, triangle
               BEQ   :CLIP
-              LDA   VDUQ+4
-              AND   #$F8
-              CMP   #$50
-              BEQ   :CLIP           ; HGR or SHR triangle
 :OLD          JMP   GFXPLOTTER
 :CLIP         LDX   #7
               >>>   WRTMAIN
@@ -33,11 +31,9 @@ GFXCLIPPLOT   LDA   VDUQ+4
               LDA   VDUQ+4
               STA   CLIPMODE
               >>>   WRTAUX
-              >>>   XF2MAIN,CLIPENTRY
-CLIPRET       >>>   ENTAUX
-              >>>   RDMAIN
-              LDA   CLIPSTATUS
-              >>>   RDAUX
+              JSR   CLIPCALL
+              CMP   #$C0
+              BEQ   CLIPFILLEND
               CMP   #$80
               BCS   CLIPMOVEND
               PHA                   ; Status, across rasterizer calls
@@ -62,6 +58,13 @@ CLIPRET       >>>   ENTAUX
 
 * Restore original endpoint as a MOVE (also handles rejected plots).
 * This keeps rasterizer cursor behaviour for subsequent non-line PLOTs.
+CLIPFILLEND   LDX   #7
+              >>>   RDMAIN
+:LOOP         LDA   CLIPPTS,X
+              STA   GFXPOSNX,X         ; replace current and previous endpoints
+              DEX
+              BPL   :LOOP
+              >>>   RDAUX
 CLIPMOVEND    LDA   VDUQ+4
               PHA
               STZ   VDUQ+4
@@ -84,4 +87,9 @@ CLIPLOAD      LDY   #3
               DEY
               BPL   :L1
               >>>   RDAUX
+              RTS
+
+* Shared transfer also returns A to OSWORD 9.
+CLIPCALL      >>>   XF2MAIN,CLIPENTRY
+CLIPRET       >>>   ENTAUX
               RTS

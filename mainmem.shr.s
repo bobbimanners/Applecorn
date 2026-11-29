@@ -395,12 +395,7 @@ SHRVDU5CH     >>>   ENTMAIN
 :S2           SEP   #$30                   ; 8 bit M & X
               MX    %11                    ; Tell Merlin
               LDX   SHRYPIXEL              ; Screen row (Y-coord)
-              LDA   SHRROWSL,X             ; Look up addr (LS byte)
-              STA   A3L                    ; Stash in A3L
-              LDA   SHRROWSH,X             ; Look up addr (MS byte)
-              STA   A3H                    ; Stash in A3H
-              LDA   #$E1                   ; Bank $E1
-              STA   A4L
+              JSR   SHRROWADDR
               REP   #$30                   ; 16 bit M & X
               MX    %00                    ; Tell Merlin
 
@@ -656,12 +651,7 @@ SHRVDU13      >>>   ENTMAIN
 * Called after SHRVDU08 has already backspaced cursor
 SHRVDU127     >>>   ENTMAIN
               LDX   SHRYPIXEL              ; Screen row (Y-coord)
-              LDA   SHRROWSL,X             ; Look up addr (LS byte)
-              STA   A3L                    ; Stash in A3L
-              LDA   SHRROWSH,X             ; Look up addr (MS byte)
-              STA   A3H                    ; Stash in A3H
-              LDA   #$E1                   ; Bank $E1
-              STA   A4L
+              JSR   SHRROWADDR
               LDX   SHRPIXELS
               CPX   #$02
               BNE   :MODE0
@@ -841,12 +831,7 @@ SHRPOINT2     SEP   #$30                   ; 8 bit M & X
 SHRPOINTFAST                       ; Native 8-bit M/X, known clipped pixel
 
               LDX   A2L                    ; Screen row (Y-coord)
-              LDA   SHRROWSL,X             ; Look up addr (LS byte)
-              STA   A3L                    ; Stash in A3L
-              LDA   SHRROWSH,X             ; Look up addr (MS byte)
-              STA   A3H                    ; Stash in A3H
-              LDA   #$E1                   ; Bank $E1
-              STA   A4L
+              JSR   SHRROWADDR
 
               LDX   A1L                    ; Store X-coord for later
               LSR   A1H                    ; Divide by 2
@@ -1347,12 +1332,7 @@ SHRVDU16      >>>   ENTMAIN
 :S0           SEP   #$30                   ; 8 bit M & X
               MX    %11                    ; Tell Merlin
 :L1           LDY   :LEFTLIM
-              LDA   SHRROWSL,X             ; Look up addr (LS byte)
-              STA   A3L                    ; Stash in A3L
-              LDA   SHRROWSH,X             ; Look up addr (MS byte)
-              STA   A3H                    ; Stash in A3H
-              LDA   #$E1                   ; Bank $E1
-              STA   A4L
+              JSR   SHRROWADDR
 
               LDA   SHRGFXBGMASK
 :L2           CPY   :RIGHTLIM
@@ -1431,12 +1411,7 @@ SHRVDU16      >>>   ENTMAIN
 * On entry: Y - byte offset into row, A - bit pattern to set
 SHRVDU16V     PHA
               LDX   SHRWINBTM
-:L1           LDA   SHRROWSL,X             ; Look up addr (LS byte)
-              STA   A3L                    ; Stash in A3L
-              LDA   SHRROWSH,X             ; Look up addr (MS byte)
-              STA   A3H                    ; Stash in A3H
-              LDA   #$E1                   ; Bank $E1
-              STA   A4L
+:L1           JSR   SHRROWADDR
 
               PLA
               PHA
@@ -1610,406 +1585,38 @@ SHRPALCUSTOM  >>>   ENTMAIN
               
 
 * Table of addresses of SHR rows (in reverse order)
-SHRROWSL      DB    <$9c60
-              DB    <$9bc0
-              DB    <$9b20
-              DB    <$9a80
-              DB    <$99e0
-              DB    <$9940
-              DB    <$98a0
-              DB    <$9800
-              DB    <$9760
-              DB    <$96c0
-              DB    <$9620
-              DB    <$9580
-              DB    <$94e0
-              DB    <$9440
-              DB    <$93a0
-              DB    <$9300
-              DB    <$9260
-              DB    <$91c0
-              DB    <$9120
-              DB    <$9080
-              DB    <$8fe0
-              DB    <$8f40
-              DB    <$8ea0
-              DB    <$8e00
-              DB    <$8d60
-              DB    <$8cc0
-              DB    <$8c20
-              DB    <$8b80
-              DB    <$8ae0
-              DB    <$8a40
-              DB    <$89a0
-              DB    <$8900
-              DB    <$8860
-              DB    <$87c0
-              DB    <$8720
-              DB    <$8680
-              DB    <$85e0
-              DB    <$8540
-              DB    <$84a0
-              DB    <$8400
-              DB    <$8360
-              DB    <$82c0
-              DB    <$8220
-              DB    <$8180
-              DB    <$80e0
-              DB    <$8040
-              DB    <$7fa0
-              DB    <$7f00
-              DB    <$7e60
-              DB    <$7dc0
-              DB    <$7d20
-              DB    <$7c80
-              DB    <$7be0
-              DB    <$7b40
-              DB    <$7aa0
-              DB    <$7a00
-              DB    <$7960
-              DB    <$78c0
-              DB    <$7820
-              DB    <$7780
-              DB    <$76e0
-              DB    <$7640
-              DB    <$75a0
-              DB    <$7500
-              DB    <$7460
-              DB    <$73c0
-              DB    <$7320
-              DB    <$7280
-              DB    <$71e0
-              DB    <$7140
-              DB    <$70a0
-              DB    <$7000
-              DB    <$6f60
-              DB    <$6ec0
-              DB    <$6e20
-              DB    <$6d80
-              DB    <$6ce0
-              DB    <$6c40
-              DB    <$6ba0
-              DB    <$6b00
-              DB    <$6a60
-              DB    <$69c0
-              DB    <$6920
-              DB    <$6880
-              DB    <$67e0
-              DB    <$6740
-              DB    <$66a0
-              DB    <$6600
-              DB    <$6560
-              DB    <$64c0
-              DB    <$6420
-              DB    <$6380
-              DB    <$62e0
-              DB    <$6240
-              DB    <$61a0
-              DB    <$6100
-              DB    <$6060
-              DB    <$5fc0
-              DB    <$5f20
-              DB    <$5e80
-              DB    <$5de0
-              DB    <$5d40
-              DB    <$5ca0
-              DB    <$5c00
-              DB    <$5b60
-              DB    <$5ac0
-              DB    <$5a20
-              DB    <$5980
-              DB    <$58e0
-              DB    <$5840
-              DB    <$57a0
-              DB    <$5700
-              DB    <$5660
-              DB    <$55c0
-              DB    <$5520
-              DB    <$5480
-              DB    <$53e0
-              DB    <$5340
-              DB    <$52a0
-              DB    <$5200
-              DB    <$5160
-              DB    <$50c0
-              DB    <$5020
-              DB    <$4f80
-              DB    <$4ee0
-              DB    <$4e40
-              DB    <$4da0
-              DB    <$4d00
-              DB    <$4c60
-              DB    <$4bc0
-              DB    <$4b20
-              DB    <$4a80
-              DB    <$49e0
-              DB    <$4940
-              DB    <$48a0
-              DB    <$4800
-              DB    <$4760
-              DB    <$46c0
-              DB    <$4620
-              DB    <$4580
-              DB    <$44e0
-              DB    <$4440
-              DB    <$43a0
-              DB    <$4300
-              DB    <$4260
-              DB    <$41c0
-              DB    <$4120
-              DB    <$4080
-              DB    <$3fe0
-              DB    <$3f40
-              DB    <$3ea0
-              DB    <$3e00
-              DB    <$3d60
-              DB    <$3cc0
-              DB    <$3c20
-              DB    <$3b80
-              DB    <$3ae0
-              DB    <$3a40
-              DB    <$39a0
-              DB    <$3900
-              DB    <$3860
-              DB    <$37c0
-              DB    <$3720
-              DB    <$3680
-              DB    <$35e0
-              DB    <$3540
-              DB    <$34a0
-              DB    <$3400
-              DB    <$3360
-              DB    <$32c0
-              DB    <$3220
-              DB    <$3180
-              DB    <$30e0
-              DB    <$3040
-              DB    <$2fa0
-              DB    <$2f00
-              DB    <$2e60
-              DB    <$2dc0
-              DB    <$2d20
-              DB    <$2c80
-              DB    <$2be0
-              DB    <$2b40
-              DB    <$2aa0
-              DB    <$2a00
-              DB    <$2960
-              DB    <$28c0
-              DB    <$2820
-              DB    <$2780
-              DB    <$26e0
-              DB    <$2640
-              DB    <$25a0
-              DB    <$2500
-              DB    <$2460
-              DB    <$23c0
-              DB    <$2320
-              DB    <$2280
-              DB    <$21e0
-              DB    <$2140
-              DB    <$20a0
-              DB    <$2000
+* Row address for bottom-up SHR y in X (0..199).
+* 160*8=$500: low byte repeats every eight rows, high drops by five.
+* Return A3L/A3H/A4L = $E1:row, A=$E1; preserve X and Y.
+* Works in 65816 native M/X=8 or emulation mode.
+SHRROWADDR    PHP
+              CLD
+              PHY
+              TXA
+              AND   #7
+              TAY
+              LDA   SHRROWLO,Y
+              STA   A3L
+              LDA   SHRROWHI,Y
+              STA   A3H
+              TXA
+              LSR   A
+              LSR   A
+              LSR   A
+              TAY
+              LDA   A3H
+              SEC
+              SBC   SHRROWGRP,Y
+              STA   A3H
+              PLY
+              PLP
+              LDA   #$E1
+              STA   A4L
+              RTS
+SHRROWLO      DB    $60,$C0,$20,$80,$E0,$40,$A0,$00
+SHRROWHI      DB    $9C,$9B,$9B,$9A,$99,$99,$98,$98
+SHRROWGRP     DB    0,5,10,15,20,25,30,35,40,45,50,55,60
+              DB    65,70,75,80,85,90,95,100,105,110,115,120
 
-SHRROWSH      DB    >$9c60
-              DB    >$9bc0
-              DB    >$9b20
-              DB    >$9a80
-              DB    >$99e0
-              DB    >$9940
-              DB    >$98a0
-              DB    >$9800
-              DB    >$9760
-              DB    >$96c0
-              DB    >$9620
-              DB    >$9580
-              DB    >$94e0
-              DB    >$9440
-              DB    >$93a0
-              DB    >$9300
-              DB    >$9260
-              DB    >$91c0
-              DB    >$9120
-              DB    >$9080
-              DB    >$8fe0
-              DB    >$8f40
-              DB    >$8ea0
-              DB    >$8e00
-              DB    >$8d60
-              DB    >$8cc0
-              DB    >$8c20
-              DB    >$8b80
-              DB    >$8ae0
-              DB    >$8a40
-              DB    >$89a0
-              DB    >$8900
-              DB    >$8860
-              DB    >$87c0
-              DB    >$8720
-              DB    >$8680
-              DB    >$85e0
-              DB    >$8540
-              DB    >$84a0
-              DB    >$8400
-              DB    >$8360
-              DB    >$82c0
-              DB    >$8220
-              DB    >$8180
-              DB    >$80e0
-              DB    >$8040
-              DB    >$7fa0
-              DB    >$7f00
-              DB    >$7e60
-              DB    >$7dc0
-              DB    >$7d20
-              DB    >$7c80
-              DB    >$7be0
-              DB    >$7b40
-              DB    >$7aa0
-              DB    >$7a00
-              DB    >$7960
-              DB    >$78c0
-              DB    >$7820
-              DB    >$7780
-              DB    >$76e0
-              DB    >$7640
-              DB    >$75a0
-              DB    >$7500
-              DB    >$7460
-              DB    >$73c0
-              DB    >$7320
-              DB    >$7280
-              DB    >$71e0
-              DB    >$7140
-              DB    >$70a0
-              DB    >$7000
-              DB    >$6f60
-              DB    >$6ec0
-              DB    >$6e20
-              DB    >$6d80
-              DB    >$6ce0
-              DB    >$6c40
-              DB    >$6ba0
-              DB    >$6b00
-              DB    >$6a60
-              DB    >$69c0
-              DB    >$6920
-              DB    >$6880
-              DB    >$67e0
-              DB    >$6740
-              DB    >$66a0
-              DB    >$6600
-              DB    >$6560
-              DB    >$64c0
-              DB    >$6420
-              DB    >$6380
-              DB    >$62e0
-              DB    >$6240
-              DB    >$61a0
-              DB    >$6100
-              DB    >$6060
-              DB    >$5fc0
-              DB    >$5f20
-              DB    >$5e80
-              DB    >$5de0
-              DB    >$5d40
-              DB    >$5ca0
-              DB    >$5c00
-              DB    >$5b60
-              DB    >$5ac0
-              DB    >$5a20
-              DB    >$5980
-              DB    >$58e0
-              DB    >$5840
-              DB    >$57a0
-              DB    >$5700
-              DB    >$5660
-              DB    >$55c0
-              DB    >$5520
-              DB    >$5480
-              DB    >$53e0
-              DB    >$5340
-              DB    >$52a0
-              DB    >$5200
-              DB    >$5160
-              DB    >$50c0
-              DB    >$5020
-              DB    >$4f80
-              DB    >$4ee0
-              DB    >$4e40
-              DB    >$4da0
-              DB    >$4d00
-              DB    >$4c60
-              DB    >$4bc0
-              DB    >$4b20
-              DB    >$4a80
-              DB    >$49e0
-              DB    >$4940
-              DB    >$48a0
-              DB    >$4800
-              DB    >$4760
-              DB    >$46c0
-              DB    >$4620
-              DB    >$4580
-              DB    >$44e0
-              DB    >$4440
-              DB    >$43a0
-              DB    >$4300
-              DB    >$4260
-              DB    >$41c0
-              DB    >$4120
-              DB    >$4080
-              DB    >$3fe0
-              DB    >$3f40
-              DB    >$3ea0
-              DB    >$3e00
-              DB    >$3d60
-              DB    >$3cc0
-              DB    >$3c20
-              DB    >$3b80
-              DB    >$3ae0
-              DB    >$3a40
-              DB    >$39a0
-              DB    >$3900
-              DB    >$3860
-              DB    >$37c0
-              DB    >$3720
-              DB    >$3680
-              DB    >$35e0
-              DB    >$3540
-              DB    >$34a0
-              DB    >$3400
-              DB    >$3360
-              DB    >$32c0
-              DB    >$3220
-              DB    >$3180
-              DB    >$30e0
-              DB    >$3040
-              DB    >$2fa0
-              DB    >$2f00
-              DB    >$2e60
-              DB    >$2dc0
-              DB    >$2d20
-              DB    >$2c80
-              DB    >$2be0
-              DB    >$2b40
-              DB    >$2aa0
-              DB    >$2a00
-              DB    >$2960
-              DB    >$28c0
-              DB    >$2820
-              DB    >$2780
-              DB    >$26e0
-              DB    >$2640
-              DB    >$25a0
-              DB    >$2500
-              DB    >$2460
-              DB    >$23c0
-              DB    >$2320
-              DB    >$2280
-              DB    >$21e0
-              DB    >$2140
-              DB    >$20a0
-              DB    >$2000
 
 

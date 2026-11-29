@@ -33,9 +33,12 @@ TRIFILL       JSR   TRIGFXSETUP
 TRIGFXSETUP   LDA   SHRPIXELS
               CMP   #7
               BNE   :SHR
+              BIT   CLIPMODE
+              BMI   :QUERYHGR
               LDA   CLIPMODE
               STA   PLOTMODE
               JSR   SETCOLOR
+:QUERYHGR
               JSR   CLIPHGRRECT
               LDX   #5
 :COPYWIN      LDA   FDRAWADDR+6,X
@@ -44,9 +47,12 @@ TRIGFXSETUP   LDA   SHRPIXELS
               BPL   :COPYWIN
               LDX   #0
               RTS
-:SHR          LDA   CLIPMODE
+:SHR          BIT   CLIPMODE
+              BMI   :QUERYSHR
+              LDA   CLIPMODE
               STA   SHRVDUQ+4
               JSR   SHRPLOTCOL
+:QUERYSHR
               LDA   SHRWINLFT
               STA   TRIWIN
               LDA   SHRWINLFT+1

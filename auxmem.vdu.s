@@ -1132,16 +1132,18 @@ VDU18A        LDA   VDUQ+7                 ; GCOL action
               AND   VDUCOLOURS
               STA   GFXFGD-2,Y             ; Store GCOL colour
               PLA
+              PHA
               BIT   VDUBANK
-              BPL   :S1                    ; Skip if not GS
-              JSR   SHRSETGCOL             ; Set SHR background
-:S1           TAY
-              LDA   CLRTRANS8,Y            ; Trans. to physical
-              PHP
-              ROL   A
-              PLP
-              ROR   A                      ; Get bit 7 back
-              JMP   HGRSETGCOL
+              BPL   :HGR
+              JSR   SHRSETGCOL
+:HGR          PLA
+              CMP   #$80                ; carry = background flag
+              AND   #7
+              TAY
+              LDA   CLRTRANS8,Y
+              BCC   :COLOR
+              ORA   #$80
+:COLOR        JMP   HGRSETGCOL
 
 * VDU 19 - Select palette colours
 * VDU 19, logcol, physcol, red, green, blue
@@ -1368,38 +1370,23 @@ GFXPLOTTER2  LDX   #0
 
 * Adjust graphics origin
 * On entry: X - offset into VDUQ
-ADJORIG       CLC
-              LDA   GFXORIGX+0
-              ADC   VDUQ+0,X
-              STA   VDUQ+0,X
-              LDA   GFXORIGX+1
-              ADC   VDUQ+1,X
-              STA   VDUQ+1,X
-              CLC
-              LDA   GFXORIGY+0
-              ADC   VDUQ+2,X
-              STA   VDUQ+2,X
-              LDA   GFXORIGY+1
-              ADC   VDUQ+3,X
-              STA   VDUQ+3,X
-              RTS
-
-* Add coordinates to GFXPOSNX, GFXPOSNY
-RELCOORD      CLC
-              LDA   GFXPOSNX+0
-              ADC   VDUQ+5
-              STA   VDUQ+5
-              LDA   GFXPOSNX+1
-              ADC   VDUQ+6
-              STA   VDUQ+6
-              CLC
-              LDA   GFXPOSNY+0
-              ADC   VDUQ+7
-              STA   VDUQ+7
-              LDA   GFXPOSNY+1
-              ADC   VDUQ+8
-              STA   VDUQ+8
-              RTS
+ADJORIG       LDY   #0                  ; origin X/Y words
+              BRA   ADJPAIR
+RELCOORD      LDY   #4                  ; current X/Y words
+              LDX   #5                  ; VDUQ coordinate offset
+ADJPAIR       CLC
+ADJBYTE       LDA   GFXORIGX,Y
+              ADC   VDUQ,X
+              STA   VDUQ,X
+              INX
+              INY
+              TYA
+              AND   #3
+              BEQ   ADJDONE
+              BIT   #1
+              BNE   ADJBYTE             ; carry preserved across low/high
+              BRA   ADJPAIR             ; clear carry between words
+ADJDONE       RTS
 
 * Program video system and define characters
 * VDU 23,charnum,row1,row2,row3,row4,row5,row6,row7,row8
@@ -1422,7 +1409,26 @@ VDUCOPYMAIN   LDY   #$00
 * Read from VDU system
 **********************
 * OSWORD &09 - Read POINT
-WORD09        RTS
+WORD09        CLD                       ; OSWORD dispatcher enters with Y=0
+              >>>   WRTMAIN
+:PAIR         CLC
+:BYTE         LDA   (OSCTRL),Y
+              ADC   GFXORIGX,Y
+              STA   CLIPPTS,Y
+              INY
+              TYA
+              AND   #3
+              BEQ   :SEND
+              BIT   #1
+              BNE   :BYTE
+              BRA   :PAIR
+:SEND         LDA   #$FF                ; internal POINT query marker
+              STA   CLIPMODE
+              >>>   WRTAUX
+              JSR   CLIPCALL            ; A = logical colour or $FF
+              LDY   #4
+              STA   (OSCTRL),Y
+              RTS
 
 * OSWORD &0A - Read character bitmap
 WORD0A        RTS

@@ -306,6 +306,7 @@ MAINZP      MAC
             PUT   MAINMEM.CLIP
             PUT   MAINMEM.TRI
               PUT   MAINMEM.LINES
+              PUT   MAINMEM.POINT
 
 * Automatically save the object file:
             SAV   APLCORN.SYSTEM

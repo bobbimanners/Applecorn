@@ -22,8 +22,13 @@ CLIPSIGN      DS    1
 CLIPENTRY     >>>   ENTMAIN
               CLD
               LDA   CLIPMODE
+              CMP   #$FF
+              BEQ   :QUERY
               AND   #$E0
               BNE   :NORMAL
+              LDA   SHRPIXELS
+              CMP   #7
+              BNE   :SPECIAL
               LDA   CLIPMODE
               AND   #$18
               BNE   :SPECIAL
@@ -37,13 +42,21 @@ CLIPENTRY     >>>   ENTMAIN
               LDA   CLIPMODE
               AND   #$F8
               CMP   #$50
+              BEQ   :TRIANGLE
+              AND   #$EF
+              CMP   #$48
               BNE   :LINE
-              JSR   TRIFILL
+              JSR   FILLHORIZ
+              BRA   :STATUS
+:TRIANGLE     JSR   TRIFILL
 :RENDERED
               LDA   #$80            ; existing return path restores logical endpoint as MOVE
               STA   CLIPSTATUS
               BRA   :RETURN
 :LINE         JSR   CLIPLINE
+:STATUS       LDA   CLIPSTATUS
+              BRA   :RETURN
+:QUERY        JSR   POINTREAD
 :RETURN
               >>>   XF2AUX,CLIPRET
 

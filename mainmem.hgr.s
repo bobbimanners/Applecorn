@@ -120,7 +120,7 @@ FILLRECT    >>>   ENTMAIN
             BRA   :S3
 
 * Reset colours and linetype
-GFXINIT     JSR   FDRAWADDR+0       ; Initialize FDRAW library
+GFXINIT             JSR   FDRAWADDR+0       ; Initialize FDRAW library
             LDA   #$20
             STA   FDRAWADDR+5
             JSR   FDRAWADDR+19      ; FDRAW: Set page $2000

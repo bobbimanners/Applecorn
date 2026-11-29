@@ -618,48 +618,30 @@ SHRSETTCOL    PHA
 *  6 = CLR clear pixel to background
 *  7 = UND undefined
 SHRSETGCOL    PHA
-              LDY   VDUPIXELS              ; Pixels per byte
-              CPY   #$02                   ; 2 is 320-mode (MODE 1)
-              BNE   :MODE0
-              AND   #$80
-              BEQ   :FORE320
+              LDY   VDUPIXELS
+              CPY   #2
+              BNE   :640
+              AND   #$0F
+              TAY
+              LDA   SHRCMASK320,Y
+              BRA   :MASK
+:640          AND   #3
+              TAY
+              LDA   SHRCMASK640,Y
+:MASK         TAY
               PLA
-              AND   #$0F
-              TAY
-              LDA   SHRCMASK320,Y          ; Lookup mask in table
-              >>>   WRTMAIN
-              STA   SHRGFXBGMASK
-              >>>   WRTAUX
-              RTS
-:FORE320      PLA
-              AND   #$0F
-              TAY
-              LDA   SHRCMASK320,Y          ; Lookup mask in table
+              BMI   :BG
+              TYA
               >>>   WRTMAIN
               STA   SHRGFXFGMASK
               STX   SHRGFXACTION
               >>>   WRTAUX
               RTS
-:MODE0        AND   #$80
-              BEQ   :FORE640
-              PLA
-              AND   #$03
-              TAY
-              LDA   SHRCMASK640,Y          ; Lookup mask in table
+:BG           TYA
               >>>   WRTMAIN
               STA   SHRGFXBGMASK
               >>>   WRTAUX
               RTS
-:FORE640      PLA
-              AND   #$03
-              TAY
-              LDA   SHRCMASK640,Y          ; Lookup mask in table
-              >>>   WRTMAIN
-              STA   SHRGFXFGMASK
-              STX   SHRGFXACTION
-              >>>   WRTAUX
-              RTS
-
 
 * Wrapper to call SHRDEFPALM (which sets up default palette)
 SHRDEFPAL     >>>   XF2MAIN,SHRDEFPALM
