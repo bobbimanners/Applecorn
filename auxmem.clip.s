@@ -12,6 +12,12 @@ GFXCLIPPLOT   LDA   VDUQ+4
               BEQ   :CLIP
               CMP   #$40
               BEQ   :CLIP
+              LDA   VDUQ+4
+              AND   #$F8
+              CMP   #$50
+              BNE   :OLD
+              BIT   VDUSCREEN
+              BMI   :CLIP           ; HGR triangle, SHR deferred
 :OLD          JMP   GFXPLOTTER
 :CLIP         LDX   #7
               >>>   WRTMAIN
@@ -19,6 +25,11 @@ GFXCLIPPLOT   LDA   VDUQ+4
               STA   CLIPPTS,X
               DEX
               BPL   :COPY
+              LDX   #3
+:THIRD        LDA   GFXPREVX,X
+              STA   TRIPREV,X
+              DEX
+              BPL   :THIRD
               LDA   VDUQ+4
               STA   CLIPMODE
               >>>   WRTAUX

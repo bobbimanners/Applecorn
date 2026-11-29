@@ -7,6 +7,7 @@
 
 CLIPWIN       DS    8
 CLIPPTS       DS    8
+TRIPREV       DS    4               ; adjacent third point for triangle rasterizer
 CLIPMODE      DS    1
 CLIPSTATUS    DS    1
 CLIPCODE      DS    1
@@ -20,7 +21,16 @@ CLIPSIGN      DS    1
 
 CLIPENTRY     >>>   ENTMAIN
               CLD
-              JSR   CLIPLINE
+              LDA   CLIPMODE
+              AND   #$F8
+              CMP   #$50
+              BNE   :LINE
+              JSR   TRIFILL
+              LDA   #$80            ; existing return path restores logical endpoint as MOVE
+              STA   CLIPSTATUS
+              BRA   :RETURN
+:LINE         JSR   CLIPLINE
+:RETURN
               >>>   XF2AUX,CLIPRET
 
 * Can also call directly in main memory, 8-bit binary mode.

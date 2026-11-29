@@ -304,6 +304,7 @@ MAINZP      MAC
             PUT   MAINMEM.MOCKFREQ
             PUT   MAINMEM.FONT8
             PUT   MAINMEM.CLIP
+            PUT   MAINMEM.TRI
 
 * Automatically save the object file:
             SAV   APLCORN.SYSTEM

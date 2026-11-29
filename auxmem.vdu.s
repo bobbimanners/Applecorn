@@ -109,6 +109,8 @@ VDUCOLOURS    EQU   VDUVARS+$40            ; # colours-1
 VDUPIXELS     EQU   VDUVARS+$41            ; # pixels per byte
 VDUWORKSP     EQU   VDUVARS+$42            ;   28 bytes of general workspace
 VDUWORKSZ     EQU   VDUVAREND-VDUWORKSP+1
+GFXPREVX      EQU   VDUWORKSP              ; third logical point
+GFXPREVY      EQU   GFXPREVX+2
 *
 
 * Screen definitions
@@ -1192,6 +1194,10 @@ VDU26A        LDX   #VDUWINEND-VDUVARS
 VDU26LP       STA   VDUVARS,X              ; Clear all windows
               DEX                          ; and all coords
               BPL   VDU26LP                ; and origin, etc.
+              LDX   #3                     ; A is still zero
+VDU26TRICLEAR STA   GFXPREVX,X
+              DEX
+              BPL   VDU26TRICLEAR
               LDY   VDUMODE
               LDA   SCNTXTMAXY,Y
               STA   TXTWINBOT              ; Text window height
@@ -1319,7 +1325,9 @@ VDU25BACKUP1  LDA   PIXELPLOTX+0,X         ; Copy pixel coords
               DEX                          ; and PLOT becomes POSN
               BPL   VDU25BACKUP1
               LDX   #3                     ; Copy PLOT coords
-VDU25BACKUP2  LDA   GFXPOSNX,X             ; POSN becomes LAST
+VDU25BACKUP2  LDA   GFXLASTX,X             ; LAST becomes PREV
+              STA   GFXPREVX,X
+              LDA   GFXPOSNX,X             ; POSN becomes LAST
               STA   GFXLASTX,X
               LDA   VDUQPLOT,X             ; and PLOT becomes POSN
               STA   GFXPOSNX,X
