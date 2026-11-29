@@ -1440,7 +1440,27 @@ WORD0B        RTS
 WORD0C        RTS
 
 * OSWORD &0D - Read gfx coords
-WORD0D        RTS
+WORD0D              CLD
+                    LDX   #0
+:LOOP               TXA
+                    AND   #3
+                    TAY
+                    AND   #1
+                    BNE   :HIGH
+                    SEC                        ; New 16-bit subtraction
+:HIGH               LDA   GFXPOSNX,X
+                    SBC   GFXORIGX,Y
+                    PHA
+                    TXA
+                    EOR   #4                   ; Previous first in output block
+                    TAY
+                    PLA
+                    STA   (OSCTRL),Y
+                    INX
+                    TXA
+                    AND   #8                   ; Don't disturb subtraction carry
+                    BEQ   :LOOP
+                    RTS
 
 * OSBYTE &A0 - Read VDU variable
 BYTEA0        CPX   #$40                    ; Index into VDU variables
