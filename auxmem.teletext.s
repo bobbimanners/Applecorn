@@ -46,6 +46,10 @@ TTPUTCHAR     PHA
               BEQ   TTREDRAW
               AND   #$60
               BEQ   TTREDRAW
+              LDA   VDUTEXTX
+              ORA   #$40
+              TAY
+              BRA   TTROWRENDER
 
 * Cursor removal also enters here. Ignore A, use authoritative RAM.
 * Y bit 7 = render exactly one cell; otherwise redraw to column 39.
