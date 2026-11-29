@@ -8,8 +8,10 @@ GFXCLIPPLOT   LDA   VDUQ+4
               AND   #3
               BEQ   :OLD
               LDA   VDUQ+4
-              AND   #$F0
+              AND   #$E0
               BEQ   :CLIP
+              LDA   VDUQ+4
+              AND   #$F0
               CMP   #$40
               BEQ   :CLIP
               LDA   VDUQ+4

@@ -22,10 +22,24 @@ CLIPSIGN      DS    1
 CLIPENTRY     >>>   ENTMAIN
               CLD
               LDA   CLIPMODE
+              AND   #$E0
+              BNE   :NORMAL
+              LDA   CLIPMODE
+              AND   #$18
+              BNE   :SPECIAL
+              LDA   CLIPMODE
+              AND   #3
+              CMP   #2
+              BNE   :NORMAL
+:SPECIAL      JSR   LNSPECIAL
+              BRA   :RENDERED
+:NORMAL
+              LDA   CLIPMODE
               AND   #$F8
               CMP   #$50
               BNE   :LINE
               JSR   TRIFILL
+:RENDERED
               LDA   #$80            ; existing return path restores logical endpoint as MOVE
               STA   CLIPSTATUS
               BRA   :RETURN

@@ -27,7 +27,10 @@ TRIESTEP      EQU   TRIEX+4
 TRIEREM       EQU   TRIEX+6
 TRIEDEN       EQU   TRIEX+8
 *
-TRIFILL       LDA   SHRPIXELS
+TRIFILL       JSR   TRIGFXSETUP
+              JSR   TRISETUP
+              JMP   TRIGFXDONE
+TRIGFXSETUP   LDA   SHRPIXELS
               CMP   #7
               BNE   :SHR
               LDA   CLIPMODE
@@ -40,7 +43,7 @@ TRIFILL       LDA   SHRPIXELS
               DEX
               BPL   :COPYWIN
               LDX   #0
-              BRA   TRISETUP
+              RTS
 :SHR          LDA   CLIPMODE
               STA   SHRVDUQ+4
               JSR   SHRPLOTCOL
@@ -65,15 +68,21 @@ TRIFILL       LDA   SHRPIXELS
               CMP   #2
               BNE   :DRAW
               LDX   #14             ; SHR 320
-:DRAW         JSR   TRISETUP
+:DRAW         RTS
+TRIGFXDONE    LDA   SHRPIXELS
+              CMP   #7
+              BEQ   :DONE
               LDA   SHRGFXFGMSK2
               STA   SHRGFXFGMASK
               RTS
+:DONE         RTS
 * x bias always $4000, y bias always $2000; per-mode scale constants.
 TRIPARAM      DB    $24,191,$38,7,32,3,16
               DB    $00,199,$39,1,2,25,128
               DB    $20,199,$39,1,4,25,128
-TRISETUP      LDY   #0
+TRISETUP      JSR   TRIPREP
+              JMP   TRISORTPTS
+TRIPREP       LDY   #0
 :PARAM        LDA   TRIPARAM,X
               STA   TRIXADD,Y
               INX
@@ -117,7 +126,9 @@ TRISETUP      LDY   #0
               INX
               CPX   #12
               BCC   :SCALE
+              RTS
 * Three compare-exchanges sort the vertices by ascending screen Y.
+TRISORTPTS
               LDX   #0
               JSR   TRISORT
               LDX   #4

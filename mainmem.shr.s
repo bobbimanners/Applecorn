@@ -764,7 +764,7 @@ SHRPLOT       >>>   ENTMAIN
               CMP   #$00                   ; Move or draw line
               BNE   :S1
               JSR   SHRLINE
-              BRA   :S2
+              BRA   :RESTORECOL
 :S1           CMP   #$40                   ; Plot point
               BNE   :BAIL                  ; Other? Bail out
 
@@ -776,8 +776,8 @@ SHRPLOT       >>>   ENTMAIN
               SEC                          ; 65816 emulation mode
               XCE
               MX    %11                    ; Tell Merlin
-
-              BRA   :S2
+:RESTORECOL   LDA   SHRGFXFGMSK2
+              STA   SHRGFXFGMASK
 :S2           PLA                          ; Store prev pt in screen coords
               STA   SHRYPIXEL+1
               PLA
@@ -1093,6 +1093,7 @@ SHRLINELO     MX    %00                    ; Tell merlin 16 bit M & X
 :S3           INX
               CPX   :LIM                   ; Compare with x1
               BCC   :L1
+              BEQ   :L1                 ; Include final pixel
 
               SEC                          ; 65816 emulation mode
               XCE
@@ -1169,6 +1170,7 @@ SHRLINEHI     MX    %00                    ; Tell Merlin 16 bit M & X
 :S3           INX
               CPX   :LIM                   ; Compare with y1
               BCC   :L1
+              BEQ   :L1                 ; Include final pixel
 
               SEC                          ; 65816 emulation mode
               XCE

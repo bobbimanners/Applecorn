@@ -136,10 +136,13 @@ HGRSETTCOL   RTS
 *  7 = UND undefined
 HGRSETGCOL   PHA
              LDA   #$00              ; Normal drawing mode
+              CPX   #$03              ; XOR
+              BEQ   :TOGGLE
              CPX   #$04              ; k=4 means toggle
              BNE   :NORM
-             LDA   #$01              ; Change to toggle mode
+:TOGGLE       LDA   #$01
 :NORM        >>>   WRTMAIN
+              STX   HGRGCOLACT
              STA   LINETYPE
              STA   FDRAWADDR+5
              >>>   WRTAUX

@@ -305,6 +305,7 @@ MAINZP      MAC
             PUT   MAINMEM.FONT8
             PUT   MAINMEM.CLIP
             PUT   MAINMEM.TRI
+              PUT   MAINMEM.LINES
 
 * Automatically save the object file:
             SAV   APLCORN.SYSTEM

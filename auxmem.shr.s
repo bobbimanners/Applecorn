@@ -376,8 +376,12 @@ SHRSCR1LINE   PHY
               ADC   VDUADDR                ; Mult 5
               STA   VDUADDR                ; VDUADDR = line * $500
               LDA   TXTWINLFT              ; Left margin
-              LDY   VDUPIXELS              ; Pixels per byte
-              CPY   #$02                   ; 2 pixels per byte in 320 mode
+              SEP   #$10                   ; 8-bit indexes for VDUPIXELS
+              MX    %01
+              LDY   VDUPIXELS
+              CPY   #$02
+              REP   #$10                   ; Preserve comparison flags
+              MX    %00
               BNE   :S1
               ASL                          ; Double TXTWINLFT
 :S1           ASL                          ; 2 bytes / char
@@ -388,8 +392,12 @@ SHRSCR1LINE   PHY
               MX    %10                    ; Tell Merlin
               LDA   TXTWINRGT              ; Compute width ..
               SBC   TXTWINLFT              ; .. right minus left
-              LDY   VDUPIXELS              ; Pixels per byte
-              CPY   #$02                   ; 2 pixels per byte in 320 mode
+              SEP   #$10                   ; 8-bit indexes for VDUPIXELS
+              MX    %11
+              LDY   VDUPIXELS
+              CPY   #$02
+              REP   #$10                   ; Preserve comparison flags
+              MX    %10
               BNE   :S2
               ASL                          ; Double the width for 320
               INC   A                      ; Plus one
@@ -448,8 +456,12 @@ SHRRSCR1LINE  PHY
               ADC   VDUADDR                ; Mult 5
               STA   VDUADDR                ; VDUADDR = line * $500
               LDA   TXTWINLFT              ; Left margin
-              LDY   VDUPIXELS              ; Pixels per byte
-              CPY   #$02                   ; 2 pixels per byte in 320 mode
+              SEP   #$10                   ; 8-bit indexes for VDUPIXELS
+              MX    %01
+              LDY   VDUPIXELS
+              CPY   #$02
+              REP   #$10                   ; Preserve comparison flags
+              MX    %00
               BNE   :S1
               ASL                          ; Double TXTWINLFT
 :S1           ASL                          ; 2 bytes / char
@@ -460,8 +472,12 @@ SHRRSCR1LINE  PHY
               MX    %10                    ; Tell Merlin
               LDA   TXTWINRGT              ; Compute width ..
               SBC   TXTWINLFT              ; .. right minus left
-              LDY   VDUPIXELS              ; Pixels per byte
-              CPY   #$02                   ; 2 pixels per byte in 320 mode
+              SEP   #$10                   ; 8-bit indexes for VDUPIXELS
+              MX    %11
+              LDY   VDUPIXELS
+              CPY   #$02
+              REP   #$10                   ; Preserve comparison flags
+              MX    %10
               BNE   :S2
               ASL                          ; Double the width for 320
               INC   A                      ; Plus one

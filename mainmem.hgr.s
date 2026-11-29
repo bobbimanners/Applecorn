@@ -42,7 +42,12 @@ SETLINE     >>>   ENTMAIN
             >>>   XF2AUX,VDU18RET1
 
 * Helper function to set up colors
-SETCOLOR    LDA   PLOTMODE
+SETCOLOR    LDA   HGRGCOLACT
+            CMP   #4
+            BNE   :NORMAL
+            LDA   #7                ; Invert all pixel bits
+            BRA   :SETCOLOR
+:NORMAL     LDA   PLOTMODE
             AND   #$03
             CMP   #$01              ; Draw in foreground colour
             BNE   :S1
@@ -120,6 +125,7 @@ GFXINIT     JSR   FDRAWADDR+0       ; Initialize FDRAW library
             STA   FDRAWADDR+5
             JSR   FDRAWADDR+19      ; FDRAW: Set page $2000
             STZ   LINETYPE
+            STZ   HGRGCOLACT
             STZ   FDRAWADDR+5
             JSR   FDRAWADDR+43      ; FDRAW: SetLineMode
             LDA   #$07
@@ -244,6 +250,7 @@ HCLREOL     >>>   ENTMAIN
 FGCOLOR     DB    $00               ; Foreground colour
 BGCOLOR     DB    $00               ; Background colour
 LINETYPE    DB    $00               ; 0 normal, 1 XOR
+HGRGCOLACT  DB    $00               ; Original GCOL action
 PLOTMODE    DB    $00               ; K value for PLOT K,X,Y
 HGRADDR     DW    $0000             ; Address 1st line of HGR char
 MVDUTEXTX   DB    $00               ; Main mem copy of VDUTEXTX
