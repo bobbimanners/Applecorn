@@ -233,7 +233,11 @@ VDU02
               BNE   SETSTATUS
 
 * VDU 5 - Text at graphics cursor
-VDU05         LDX   VDUPIXELS
+VDU05         LDA   VDUSCREEN
+              CMP   #$60
+              BNE   :TTLEGACY
+              RTS
+:TTLEGACY     LDX   VDUPIXELS
               BEQ   SETEXIT                ; 0 pixels per char, text only
               CPX   #$07                   ; 7 pixels per char, HGR
               BEQ   SETEXIT
@@ -368,7 +372,14 @@ PRCHRC        PHA                          ; Save character
 * Put character to screen
 * Puts character to text screen buffer, then in graphics mode,
 * writes bitmap to graphics screen
-PUTCHRC       PHA
+PUTCHRC       TAX
+              LDA   VDUSCREEN
+              CMP   #$60
+              BNE   :TTLEGACY
+              TXA
+              JMP   TTPUTCHAR
+:TTLEGACY     TXA
+              PHA
               EOR   #$80                   ; Convert character to screen code
               TAX
               AND   #$A0
@@ -476,7 +487,11 @@ PUTCOPYCURS   TAX                          ; Preserve character
 * Fetch character from screen at (TEXTX,TEXTY) and return MODE in Y
 * Always read from text screen (which we maintain even in graphics mode)
 BYTE87
-GETCHRC       JSR   CHARADDR               ; Find character address
+GETCHRC       LDA   VDUSCREEN
+              CMP   #$60
+              BNE   :TTLEGACY
+              JMP   TTGETCHAR
+:TTLEGACY     JSR   CHARADDR               ; Find character address
               BIT   VDUBANK
               BMI   GETCHRGS
               BCC   GETCHR6                ; Aux memory
@@ -513,7 +528,17 @@ GETCHR9       TYA
 
 * OSBYTE &86 - Get text cursor position
 ***************************************
-BYTE86        LDY   VDUTEXTY
+BYTE86        PHP
+              PHA
+              LDA   VDUSCREEN
+              CMP   #$60
+              BNE   :TTLEGACY
+              PLA
+              PLP
+              JMP   TTGETPOS
+:TTLEGACY     PLA
+              PLP
+              LDY   VDUTEXTY
               LDX   VDUTEXTX
               RTS
 
@@ -521,7 +546,14 @@ BYTE86        LDY   VDUTEXTY
 *****************************
 * NB: VDUBANK at VDUADDR+2 is set by VDU22
 CHARADDR      LDA   VDUTEXTY
-CHARADDRY     ASL
+CHARADDRY     PHA
+              LDA   VDUSCREEN
+              CMP   #$60
+              BNE   :TTLEGACY
+              PLA
+              JMP   TTROWADDR
+:TTLEGACY     PLA
+              ASL
               TAY
               LDA   SCNTAB+0,Y             ; LSB of row address
               STA   VDUADDR+0
@@ -681,7 +713,11 @@ VDU30         LDA   TXTWINTOP
               RTS
 
 * Move to (X,Y)
-VDU31         LDY   VDUQ+8
+VDU31         LDA   VDUSCREEN
+              CMP   #$60
+              BNE   :TTLEGACY
+              JMP   TTTAB
+:TTLEGACY     LDY   VDUQ+8
               CPY   #24
               BCS   :DONE
               LDX   VDUQ+7
@@ -756,6 +792,22 @@ VDU22         JSR   NEGCALL                ; Find machine type
               >>>   WRTAUX
               LDA   SCNTYPE,X
               STA   VDUSCREEN              ; Screen type
+              CPX   #7
+              BNE   :TTMODEDONE
+              BIT   VDUBANK
+              BPL   :TTMODEDONE
+              LDA   #24
+              STA   SCNTXTMAXY+7     ; 25 rows, IIgs only
+              LDA   #7
+              STA   VDUCOLOURS       ; BBC colour order 0..7
+              LDA   #$60
+              STA   VDUSCREEN        ; SHR + Teletext, no graphics semantics
+              LDA   #2
+              STA   VDUPIXELS        ; Physical SHR packing only
+              >>>   WRTMAIN
+              STA   SHRPIXELS
+              >>>   WRTAUX
+:TTMODEDONE
               LDA   #$01
               JSR   CLRSTATUS              ; Clear everything except PrinterEcho
               LDA   #'_'                   ; Set up default cursors
@@ -816,7 +868,11 @@ VDU12SOFT     JMP   VDU16                  ; *TEMP*
 
 
 * Clear to EOL, respecting text window boundaries
-CLREOL        JSR   CHARADDR               ; Set VDUADDR=>start of line
+CLREOL        LDA   VDUSCREEN
+              CMP   #$60
+              BNE   :TTLEGACY
+              JMP   TTCLEAR
+:TTLEGACY     JSR   CHARADDR               ; Set VDUADDR=>start of line
               INC   TXTWINRGT
               BIT   VDUBANK
               BMI   CLREOLGS               ; AppleGS
@@ -891,6 +947,10 @@ CLREOLGS      BIT   RD80VID
 ****************************
 * Scroll text window up one line
 SCROLLER      LDA   TXTWINTOP
+              CMP   TXTWINBOT
+              BNE   :TTMULTI
+              RTS
+:TTMULTI
 :L1           PHA
               JSR   SCR1LINE
               BIT   VDUSCREEN
@@ -912,7 +972,11 @@ SCROLLER      LDA   TXTWINTOP
 :S1           RTS
 
 * Scroll text window down one line
-RSCROLLER     DEC   TXTWINTOP
+RSCROLLER     LDA   TXTWINTOP
+              CMP   TXTWINBOT
+              BNE   :TTMULTI
+              RTS
+:TTMULTI      DEC   TXTWINTOP
               LDA   TXTWINBOT
               DEC   A
 :L1           PHA
@@ -963,6 +1027,11 @@ SCR1LINE      PHA
               INC   A
               JSR   CHARADDRY              ; VDUADDR=>line A+1
 DOSCR1LINE    INC   TXTWINRGT
+              LDA   VDUSCREEN
+              CMP   #$60
+              BNE   :TTLEGACY
+              JMP   TTCOPYLINE
+:TTLEGACY
               BIT   VDUBANK
               BMI   SCR1LINEGS             ; AppleGS
               LDX   TXTWINLFT              ; Addr offset for column
@@ -1048,7 +1117,11 @@ SCR1LINEGS    LDX   TXTWINLFT
 
 
 * VDU 16 - CLG, clear graphics window
-VDU16         BIT   VDUSCREEN
+VDU16         LDA   VDUSCREEN
+              CMP   #$60
+              BNE   :TTLEGACY
+              RTS
+:TTLEGACY     BIT   VDUSCREEN
               BPL   :NOTHGR
               JMP   HGRCLEAR
 :NOTHGR       BVC   :NOTSHR
@@ -1098,7 +1171,11 @@ VDU20LP       STA   TXTFGD,X               ; Clear all colours
 :S2           RTS
 
 * VDU 17 - COLOUR n - select text or border colour
-VDU17         LDA   VDUQ+8
+VDU17         LDA   VDUSCREEN
+              CMP   #$60
+              BNE   :TTLEGACY
+              RTS
+:TTLEGACY     LDA   VDUQ+8
               CMP   #$C0
               BCS   VDU17BORDER
               JMP   SETTCOL 
@@ -1118,7 +1195,11 @@ SETTCOL       JSR   HGRSETTCOL             ; Set txt foreground
 
 
 * VDU 18 - GCOL k,a - select graphics colour and plot action
-VDU18         LDY   #$02                   ; Y=>gfd settings
+VDU18         LDA   VDUSCREEN
+              CMP   #$60
+              BNE   :TTLEGACY
+              RTS
+:TTLEGACY     LDY   #$02                   ; Y=>gfd settings
               LDA   VDUQ+8                 ; GCOL colour
               PHA
               CMP   #$80
@@ -1147,7 +1228,11 @@ VDU18A        LDA   VDUQ+7                 ; GCOL action
 
 * VDU 19 - Select palette colours
 * VDU 19, logcol, physcol, red, green, blue
-VDU19         LDA   VDUQ+5                 ; Second parm
+VDU19         LDA   VDUSCREEN
+              CMP   #$60
+              BNE   :TTLEGACY
+              RTS
+:TTLEGACY     LDA   VDUQ+5                 ; Second parm
               CMP   #16                    ; If 16, then use RBG values
               BEQ   :RGB
               LDA   VDUQ+4                 ; First parm (logcol)
@@ -1205,6 +1290,9 @@ VDU26TRICLEAR STA   GFXPREVX,X
               STA   TXTWINBOT              ; Text window height
               LDA   SCNTXTMAXX,Y
               STA   TXTWINRGT              ; Text window width
+              LDA   VDUSCREEN
+              CMP   #$60
+              BEQ   VDU26QUIT        ; no graphics window in MODE 7
               LDY   VDUPIXELS
               BEQ   VDU26QUIT              ; No graphics
               >>>   XF2MAIN,SHRVDU26
@@ -1242,7 +1330,11 @@ VDU28C        LDY   #TXTWINLFT+3-VDUVARS   ; Copy to txt window params
 VDU28EXIT     RTS
 
 * VDU 24,left;bottom;right;top; - define graphics window
-VDU24         LDA   VDUPIXELS
+VDU24         LDA   VDUSCREEN
+              CMP   #$60
+              BNE   :TTLEGACY
+              RTS
+:TTLEGACY     LDA   VDUPIXELS
               BNE   :GFX
               RTS
 :GFX          LDX   #$05
@@ -1264,7 +1356,11 @@ VDU24RET      >>>   ENTAUX
               BNE   COPYVDUQ
 
 * VDU 29,x;y; - define graphics origin
-VDU29         LDY   #GFXORIGX+3-VDUVARS    ; Copy to ORIGIN
+VDU29         LDA   VDUSCREEN
+              CMP   #$60
+              BNE   :TTLEGACY
+              RTS
+:TTLEGACY     LDY   #GFXORIGX+3-VDUVARS    ; Copy to ORIGIN
 
 * Copy four bytes from VDU queue to VDU workspace
 VDUCOPY4      LDA   #$04                   ; 4 bytes to copy
@@ -1314,7 +1410,11 @@ VDUCOPYEXIT   RTS
 *
 * Lines/points clipped to the graphics window by GFXCLIPPLOT.
 
-VDU25         LDA   VDUQ+4
+VDU25         LDA   VDUSCREEN
+              CMP   #$60
+              BNE   :TTLEGACY
+              RTS
+:TTLEGACY     LDA   VDUQ+4
               AND   #$04                   ; Bit 2 set -> absolute
               BNE   :S0
               JSR   RELCOORD               ; Relative->Absolute coords
@@ -1390,7 +1490,11 @@ ADJDONE       RTS
 
 * Program video system and define characters
 * VDU 23,charnum,row1,row2,row3,row4,row5,row6,row7,row8
-VDU23         BIT   VDUSCREEN               ; Check we are in SHR mode
+VDU23         LDA   VDUSCREEN
+              CMP   #$60
+              BNE   :TTLEGACY
+              RTS
+:TTLEGACY     BIT   VDUSCREEN               ; Check we are in SHR mode
               BVS   :SHR
               RTS
 :SHR          JSR   VDUCOPYMAIN             ; Copy VDUQ to main mem
@@ -1409,7 +1513,14 @@ VDUCOPYMAIN   LDY   #$00
 * Read from VDU system
 **********************
 * OSWORD &09 - Read POINT
-WORD09        CLD                       ; OSWORD dispatcher enters with Y=0
+WORD09        LDA   VDUSCREEN
+              CMP   #$60
+              BNE   :TTLEGACY
+              LDA   #$FF
+              LDY   #4
+              STA   (OSCTRL),Y
+              RTS
+:TTLEGACY     CLD                       ; OSWORD dispatcher enters with Y=0
               >>>   WRTMAIN
 :PAIR         CLC
 :BYTE         LDA   (OSCTRL),Y

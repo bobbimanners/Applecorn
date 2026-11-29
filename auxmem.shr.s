@@ -61,6 +61,7 @@ SHRTAB        DB    $20                    ; Text row 0
               DB    $89                    ; Text row 21
               DB    $8e                    ; Text row 22
               DB    $93                    ; Text row 23
+              DB    $98                    ; Text row 24 (MODE 7)
 
 
 * Enable SHR mode
@@ -119,7 +120,14 @@ SHRPRCHAR     LDX   VDUPIXELS              ; Pixels per byte
 *           VS read cursor / VC write cursor
 * The read and write cursors have separate save-unders in :SAVEBYTES
 SHRCURSOR     PHP                          ; Preserve flags
-              PHA                          ; Preserve A
+                    BCS   :TTLEGACY          ; Show cursor: unchanged
+                    LDX   VDUSCREEN
+                    CPX   #$60
+                    BNE   :TTLEGACY          ; Other modes: save-under
+                    PLP                      ; Balance entry PHP
+                    JSR   TTGETCHAR          ; Fetch authoritative raw cell
+                    JMP   TTDRAWCHAR         ; Redraw, never store to TTBUFFER
+:TTLEGACY    PHA                          ; Preserve A
               LDA   VDUSTATUS              ; If VDU5 mode, bail
               AND   #$20
               BNE   SHRCURSBAIL

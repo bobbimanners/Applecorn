@@ -553,7 +553,14 @@ KBDDONE2     RTS
 KEYCOPY      BIT   VDUSTATUS
 KEYCOPYTAB   LDA   FXTABCHAR          ; Prepare TAB if no copy cursor
              BVC   KEYREADOK1         ; No copy cursor, return TAB
-             LDA   OLDCHAR            ; Get the char under cursor
+             LDA   VDUSCREEN
+             CMP   #$60
+             BEQ   :TTREAD
+             LDA   OSKBD1
+             BRA   :TTGOT
+:TTREAD       JSR   GETCHRC
+:TTGOT
+;;;             LDA   OLDCHAR            ; Get the char under cursor
              PHA
              JSR   PUTCOPYCURS        ; Restore and move read cursor [OFF]
              JSR   GETCHRC            ; Save char under cursor

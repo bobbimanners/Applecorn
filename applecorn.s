@@ -270,6 +270,7 @@ MAINZP      MAC
             PUT   AUXMEM.CLIP
             PUT   AUXMEM.HGR
             PUT   AUXMEM.SHR
+              PUT   AUXMEM.TELETEXT
             PUT   AUXMEM.HOSTFS
             PUT   AUXMEM.OSCLI
             PUT   AUXMEM.BYTWRD
