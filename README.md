@@ -88,7 +88,8 @@ The following video modes are supported:
 - `MODE 2` - 6 colour 280x192 bitmapped mode, with 40x24 text.
 - `MODE 3` - monochrome text-only mode, 80x24.
 - `MODE 6` - monochrome text-only mode, 40x24.
-- `MODE 7` - monochrome text-only mode, 40x24. Chars $80 to $9F are converted
+- `MODE 7` (Apple IIGS) - 80x25 text mode, implemented in 320x200 SHR mode. Teletext control characters are supported, for a classic MODE 7 experience.
+- `MODE 7` (Apple //e) - monochrome text-only mode, 40x24. Chars $80 to $9F are converted
    to spaces in this mode.
 
 On Apple //e and //c, `MODE 0` will redirect to `MODE 3` and `MODE 1` will
