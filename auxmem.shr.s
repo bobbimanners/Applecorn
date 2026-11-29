@@ -369,7 +369,13 @@ SHRNEXTROW    LDA   VDUADDR+0              ; Add 160 to VDUADDR
 * Forwards scroll one line
 * Copy text line A+1 to line A
 * Note: Code for this courtesy Kent Dickey
-SHRSCR1LINE   PHY
+SHRSCR1LINE      PHA
+              JSR   TTSCROLLCHECK
+              BCC   :TTSCLEGACY
+              PLA
+              JMP   TTSCROLLROW
+:TTSCLEGACY   PLA
+              PHY
               PHX
               STA   VDUADDR+1              ; Screen line -> MSB
               STZ   VDUADDR+0              ; Zero LSB
@@ -449,7 +455,14 @@ SHRSCR1LINE   PHY
 
 * Reverse scroll one line
 * Copy text line A to line A+1
-SHRRSCR1LINE  PHY
+SHRRSCR1LINE     PHA
+              JSR   TTSCROLLCHECK
+              BCC   :TTSCLEGACY
+              PLA
+              INC   A
+              JMP   TTSCROLLROW
+:TTSCLEGACY   PLA
+              PHY
               PHX
               STA   VDUADDR+1              ; Screen line -> MSB
               STZ   VDUADDR+0              ; Zero LSB
@@ -528,7 +541,11 @@ SHRRSCR1LINE  PHY
 
 
 * Clear from current location to EOL
-SHRCLREOL     JSR   SHRCHARADDR
+SHRCLREOL     LDA   VDUSCREEN
+              CMP   #$60
+              BNE   :TTCLRLEGACY
+              RTS
+:TTCLRLEGACY  JSR   SHRCHARADDR
               STZ   VDUADDR+0              ; Addr of start of line
               LDA   #$08                   ; Eight rows of pixels
               STA   :CTR

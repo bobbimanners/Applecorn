@@ -297,6 +297,7 @@ MAINZP      MAC
             PUT   MAINMEM.TRI
               PUT   MAINMEM.LINES
               PUT   MAINMEM.POINT
+              PUT   MAINMEM.TELETEXT
 
 * Automatically save the object file:
             SAV   APLCORN.SYSTEM

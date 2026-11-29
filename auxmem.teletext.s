@@ -1,5 +1,5 @@
 * AUXMEM.TELETEXT.S
-* Applecorn MODE 7 on the IIgs -- phase 1 (monochrome).
+* Applecorn MODE 7 on the IIgs -- phase 2 (alpha colours).
 * Raw 40x25 screen in MAIN RAM. The SHR bitmap is only a rendering.
 * $4000 is in the original, now dead, main-memory MOS staging image.
 * No use of the GS-only path on the //e or //c.
@@ -29,21 +29,35 @@ TTROWADDR     STA   VDUADDR
               RTS
 
 * A = original character. Retain all eight bits for subsequent phases.
-* Control codes display as spaces for now. The font has glyphs 32..127.
+* Store original byte. An attribute change can affect the rest of the row.
 TTPUTCHAR     PHA
               LDA   VDUTEXTY
               JSR   TTROWADDR
+              >>>   RDMAIN
+              LDA   (VDUADDR),Y
+              >>>   RDAUX
+              AND   #$60
+              TAX                    ; Zero for a control code
               PLA
               >>>   WRTMAIN
               STA   (VDUADDR),Y
               >>>   WRTAUX
+              CPX   #0
+              BEQ   TTREDRAW
+              AND   #$60
+              BEQ   TTREDRAW
 
-* Draw A at the current cursor without changing Teletext RAM.
-TTDRAWCHAR    AND   #$7F
-              CMP   #$20
-              BCS   :DRAW
-              LDA   #$20
-:DRAW         JMP   SHRPRCHAR
+* Cursor removal also enters here. Ignore A, use authoritative RAM.
+* Y bit 7 = render exactly one cell; otherwise redraw to column 39.
+TTDRAWCHAR    LDA   VDUTEXTX
+              ORA   #$80
+              TAY
+              BRA   TTROWRENDER
+TTREDRAW      LDY   VDUTEXTX
+TTROWRENDER   LDA   VDUTEXTY
+TTRUN         >>>   XF2MAIN,TTRENDERM
+TTRENDERRET   >>>   ENTAUX
+              RTS
 
 * Match GETCHRC/OSBYTE &87 return convention: A=X=raw char, Y=mode.
 TTGETCHAR     LDA   VDUTEXTY
@@ -71,7 +85,7 @@ TTCLEAR       LDA   VDUTEXTY
               INY
               BRA   :LOOP
 :LAST         >>>   WRTAUX
-:DONE         JMP   SHRCLREOL
+:DONE         JMP   TTREDRAW
 
 * DOSCR1LINE has set up both row pointers and incremented TXTWINRGT.
 * Copy just the active window. Existing SHR bitmap scroll follows.
@@ -119,4 +133,30 @@ TTGETPOS      LDA   VDUTEXTY
               SBC   TXTWINLFT
               TAX
               SEC
+              RTS
+
+* Full-width scroll can copy the pixels: row attributes remain identical.
+* A partial scroll changes the attribute context on the destination row.
+* Return carry set only for a partial-width GS MODE 7 scroll.
+TTSCROLLCHECK LDA   VDUSCREEN
+              CMP   #$60
+              BNE   :NO
+              LDA   TXTWINLFT
+              BNE   :YES
+              LDA   TXTWINRGT
+              CMP   #39
+              BNE   :YES
+:NO           CLC
+              RTS
+:YES          SEC
+              RTS
+
+* A=destination row. Redraw suffix from left edge of window, not just
+* the window itself; attributes can affect cells beyond its right edge.
+TTSCROLLROW   PHX
+              PHY
+              LDY   TXTWINLFT
+              JSR   TTRUN
+              PLY
+              PLX
               RTS
